@@ -1,9 +1,8 @@
 import { createTheme } from '@mui/material/styles';
 
 /**
- * Scoped Material UI theme strictly aligned with Splitz DESIGN.md Section 7.
- * MUI usage is restricted to Switch, Dialog, and Snackbar primitives;
- * all layout, typography, and spacing use Tailwind CSS utilities.
+ * Material UI theme strictly aligned with Splitz DESIGN.md flat fintech palette
+ * (#EA580C primary, #18181B ink, #F4F4F5 input fill, #E4E4E7 hairline borders).
  */
 export const splitzMuiTheme = createTheme({
   palette: {
@@ -26,6 +25,119 @@ export const splitzMuiTheme = createTheme({
     borderRadius: 16,
   },
   components: {
+    MuiTextField: {
+      defaultProps: {
+        size: 'small',
+        variant: 'outlined',
+      },
+    },
+    MuiOutlinedInput: {
+      styleOverrides: {
+        root: {
+          borderRadius: 12,
+          backgroundColor: '#F4F4F5',
+          fontSize: '0.875rem',
+          fontWeight: 500,
+          color: '#18181B',
+          transition: 'background-color 150ms ease, box-shadow 150ms ease',
+          '& .MuiOutlinedInput-notchedOutline': {
+            borderColor: 'transparent',
+            transition: 'border-color 150ms ease',
+          },
+          '&:hover .MuiOutlinedInput-notchedOutline': {
+            borderColor: '#E4E4E7',
+          },
+          '&.Mui-focused': {
+            backgroundColor: '#FFFFFF',
+            boxShadow: '0 0 0 2px rgba(249, 115, 22, 0.25)',
+            '& .MuiOutlinedInput-notchedOutline': {
+              borderColor: '#F97316',
+              borderWidth: 1,
+            },
+          },
+          '&.Mui-error': {
+            backgroundColor: 'rgba(254, 242, 242, 0.6)',
+            '& .MuiOutlinedInput-notchedOutline': {
+              borderColor: '#F87171',
+              borderWidth: 1,
+            },
+          },
+          '& .MuiOutlinedInput-input': {
+            paddingTop: '9px',
+            paddingBottom: '9px',
+          },
+        },
+      },
+    },
+    MuiButton: {
+      styleOverrides: {
+        root: {
+          textTransform: 'none',
+          fontWeight: 600,
+          borderRadius: 12,
+          boxShadow: 'none',
+          '&:hover': {
+            boxShadow: 'none',
+          },
+        },
+      },
+    },
+    MuiChip: {
+      styleOverrides: {
+        root: {
+          fontWeight: 600,
+          borderRadius: 10,
+          fontSize: '0.75rem',
+        },
+      },
+    },
+    MuiAccordion: {
+      defaultProps: {
+        elevation: 0,
+        disableGutters: true,
+      },
+      styleOverrides: {
+        root: {
+          borderRadius: '16px !important',
+          border: '1px solid rgba(228, 228, 231, 0.8)',
+          boxShadow: '0 1px 2px rgba(0, 0, 0, 0.03)',
+          backgroundColor: '#FFFFFF',
+          overflow: 'hidden',
+          '&::before': {
+            display: 'none',
+          },
+        },
+      },
+    },
+    MuiAccordionSummary: {
+      styleOverrides: {
+        root: {
+          padding: '0 14px',
+          minHeight: 56,
+          '&.Mui-expanded': {
+            minHeight: 56,
+          },
+          '&:hover': {
+            backgroundColor: 'rgba(250, 250, 250, 0.8)',
+          },
+        },
+        content: {
+          margin: '12px 0',
+          minWidth: 0,
+          '&.Mui-expanded': {
+            margin: '12px 0',
+          },
+        },
+      },
+    },
+    MuiAccordionDetails: {
+      styleOverrides: {
+        root: {
+          padding: '12px 14px 14px',
+          borderTop: '1px solid #F4F4F5',
+        },
+      },
+    },
     MuiSwitch: {
       styleOverrides: {
         root: {

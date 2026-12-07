@@ -10,7 +10,7 @@ interface FloatingActionDockProps {
   primaryIcon?: React.ReactNode;
   onPrimaryClick: () => void;
   primaryDisabled?: boolean;
-  primaryVariant?: 'brand' | 'dark';
+  primaryVariant?: 'brand' | 'subtle';
 }
 
 /**
@@ -56,7 +56,7 @@ export const FloatingActionDock: React.FC<FloatingActionDockProps> = ({
         className={`flex-1 h-11 px-5 rounded-full text-sm font-semibold flex items-center justify-center gap-2 transition-colors duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
           primaryVariant === 'brand'
             ? 'bg-orange-600 hover:bg-orange-700 text-white'
-            : 'bg-zinc-900 hover:bg-zinc-800 text-white'
+            : 'bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200'
         }`}
       >
         <span>{primaryLabel}</span>

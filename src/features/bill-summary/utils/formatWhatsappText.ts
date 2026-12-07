@@ -127,30 +127,22 @@ export function formatWhatsappText(
   return lines.join('\n');
 }
 
-export type WhatsappShareOutcome = 'web-shared' | 'cancelled' | 'fallback-opened';
+export type WhatsappShareOutcome = 'opened';
 
-export async function shareWhatsappSummary(
-  text: string,
-  title: string
-): Promise<WhatsappShareOutcome> {
-  // Primary path: Web Share API (mobile & supported browsers)
-  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-    try {
-      await navigator.share({ title, text });
-      return 'web-shared';
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') {
-        return 'cancelled';
-      }
-      // Fall through to wa.me & clipboard fallback
-    }
-  }
+export function buildWhatsappRedirectUrl(text: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+}
 
-  // Fallback path: copy text to clipboard and open wa.me URL
-  await copyTextToClipboard(text);
-  const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
+/**
+ * Opens the WhatsApp redirect link directly in a new browser tab synchronously
+ * inside the user click gesture (avoiding popup blockers), while copying the
+ * formatted summary to clipboard as backup.
+ */
+export function shareWhatsappSummary(text: string): WhatsappShareOutcome {
+  const waUrl = buildWhatsappRedirectUrl(text);
   window.open(waUrl, '_blank', 'noopener,noreferrer');
-  return 'fallback-opened';
+  void copyTextToClipboard(text);
+  return 'opened';
 }
 
 export async function copyTextToClipboard(text: string): Promise<boolean> {

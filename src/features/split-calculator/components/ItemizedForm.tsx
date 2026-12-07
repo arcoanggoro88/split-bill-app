@@ -1,5 +1,8 @@
 import React from 'react';
+import Chip from '@mui/material/Chip';
+import IconButton from '@mui/material/IconButton';
 import Switch from '@mui/material/Switch';
+import TextField from '@mui/material/TextField';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
@@ -105,7 +108,7 @@ export const ItemizedForm: React.FC<ItemizedFormProps> = ({
       {/* Ordered Items Section */}
       <section className="space-y-3">
         <div className="flex items-center justify-between px-1">
-          <h2 className="text-lg font-semibold tracking-tight text-zinc-900">
+          <h2 className="text-lg font-bold tracking-tight text-zinc-900">
             {t.splitCalculator.orderedItemsTitle}
           </h2>
           <div className="text-right">
@@ -154,7 +157,7 @@ export const ItemizedForm: React.FC<ItemizedFormProps> = ({
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.98 }}
                     transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                    className={`bg-white rounded-2xl p-4 border shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-3.5 ${
+                    className={`bg-white rounded-2xl p-5 border shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-3.5 ${
                       nameError || priceError || assignError
                         ? 'border-red-300'
                         : 'border-zinc-200/80'
@@ -163,41 +166,52 @@ export const ItemizedForm: React.FC<ItemizedFormProps> = ({
                   {/* Item Card Top Row */}
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 text-[11px] font-semibold uppercase tracking-wide">
-                        {t.splitCalculator.itemNumberLabel(idx + 1)}
-                      </span>
+                      <Chip
+                        label={t.splitCalculator.itemNumberLabel(idx + 1)}
+                        size="small"
+                        sx={{
+                          backgroundColor: '#FFF3EB',
+                          color: '#C2410C',
+                          fontWeight: 700,
+                          fontSize: '0.75rem',
+                        }}
+                      />
                       {item.price > 0 && item.discount > 0 && (
                         <span className="text-xs font-semibold text-zinc-600 tabular-nums truncate">
                           {t.splitCalculator.netPriceLabel}: {formatRupiah(netPrice)}
                         </span>
                       )}
                     </div>
-                    <button
-                      type="button"
+                    <IconButton
                       onClick={() => onRemoveItem(item.id)}
                       aria-label={`${t.common.delete} ${item.name || t.splitCalculator.itemNumberLabel(idx + 1)}`}
-                      className="size-11 -mr-2 -my-1.5 rounded-xl text-zinc-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                      sx={{
+                        width: 40,
+                        height: 40,
+                        borderRadius: '12px',
+                        color: '#A1A1AA',
+                        '&:hover': { color: '#DC2626', backgroundColor: '#FEF2F2' },
+                      }}
                     >
                       <Trash2 className="size-4" strokeWidth={1.75} />
-                    </button>
+                    </IconButton>
                   </div>
 
-                  {/* Item Name Input */}
-                  <div>
-                    <input
-                      type="text"
-                      value={item.name}
-                      onChange={(e) => onUpdateItem(item.id, { name: e.target.value })}
-                      placeholder={t.splitCalculator.itemNamePlaceholder}
-                      maxLength={70}
-                      aria-label={t.splitCalculator.itemNamePlaceholder}
-                      className={`w-full h-11 rounded-xl px-3 text-sm font-medium text-zinc-900 placeholder:text-zinc-400 border transition-colors duration-150 focus:outline-none ${
-                        nameError
-                          ? 'bg-red-50/40 border-red-400 focus:bg-white'
-                          : 'bg-zinc-100 border-transparent focus:bg-white focus:border-orange-300 focus:ring-2 focus:ring-orange-500/40'
-                      }`}
-                    />
-                  </div>
+                  {/* Item Name Input (MUI TextField) */}
+                  <TextField
+                    fullWidth
+                    size="small"
+                    value={item.name}
+                    onChange={(e) => onUpdateItem(item.id, { name: e.target.value })}
+                    placeholder={t.splitCalculator.itemNamePlaceholder}
+                    error={nameError}
+                    slotProps={{
+                      htmlInput: {
+                        maxLength: 70,
+                        'aria-label': t.splitCalculator.itemNamePlaceholder,
+                      },
+                    }}
+                  />
 
                   {/* Price & Specific Item Discount */}
                   <div className="grid grid-cols-2 gap-2.5">
@@ -335,7 +349,7 @@ export const ItemizedForm: React.FC<ItemizedFormProps> = ({
       {/* Switchable Receipt Components Section (Fixed Nominal Rp Only) */}
       <section className="space-y-3">
         <div className="px-1">
-          <h2 className="text-lg font-semibold tracking-tight text-zinc-900">
+          <h2 className="text-lg font-bold tracking-tight text-zinc-900">
             {t.splitCalculator.receiptComponentsTitle}
           </h2>
           <p className="text-xs text-zinc-500 leading-relaxed mt-0.5">
@@ -411,7 +425,7 @@ export const ItemizedForm: React.FC<ItemizedFormProps> = ({
           />
 
           {/* Additional Components: Delivery Fee + Custom Components */}
-          <div className="bg-white rounded-2xl p-4 border border-zinc-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <div className="bg-white rounded-2xl p-5 border border-zinc-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
             <div className="flex items-start gap-3">
               <div className="size-10 rounded-full bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
                 <PlusCircle className="size-5" strokeWidth={1.75} />
@@ -435,7 +449,7 @@ export const ItemizedForm: React.FC<ItemizedFormProps> = ({
                     {t.splitCalculator.deliveryFeeLabel}
                   </span>
                 </div>
-                <div className="min-w-[44px] min-h-[44px] -mr-1 flex items-center justify-end shrink-0">
+                <div className="min-w-[44px] min-h-[44px] flex items-center justify-end shrink-0">
                   <Switch
                     checked={components.deliveryFee.enabled}
                     onChange={(_, enabled) =>
@@ -461,18 +475,20 @@ export const ItemizedForm: React.FC<ItemizedFormProps> = ({
                     transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                     className="overflow-hidden"
                   >
-                    <NominalInput
-                      id="component-delivery-input"
-                      value={components.deliveryFee.amount}
-                      onChange={(amount) =>
-                        onUpdateComponents((prev) => ({
-                          ...prev,
-                          deliveryFee: { ...prev.deliveryFee, amount },
-                        }))
-                      }
-                      ariaLabel={t.splitCalculator.deliveryFeeLabel}
-                      compact
-                    />
+                    <div className="p-1">
+                      <NominalInput
+                        id="component-delivery-input"
+                        value={components.deliveryFee.amount}
+                        onChange={(amount) =>
+                          onUpdateComponents((prev) => ({
+                            ...prev,
+                            deliveryFee: { ...prev.deliveryFee, amount },
+                          }))
+                        }
+                        ariaLabel={t.splitCalculator.deliveryFeeLabel}
+                        compact
+                      />
+                    </div>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -489,18 +505,22 @@ export const ItemizedForm: React.FC<ItemizedFormProps> = ({
                   transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                   className="overflow-hidden"
                 >
-                  <div className="mt-3 pt-3 border-t border-zinc-100 space-y-2.5">
+                  <div className="mt-3 pt-3 px-0.5 pb-1 border-t border-zinc-100 space-y-2.5">
                     <div className="flex items-center gap-2">
-                      <input
-                        type="text"
+                      <TextField
+                        fullWidth
+                        size="small"
                         value={comp.label}
                         onChange={(e) =>
                           handleUpdateCustomComponent(comp.id, { label: e.target.value })
                         }
                         placeholder={t.splitCalculator.customComponentPlaceholder}
-                        maxLength={50}
-                        aria-label={t.splitCalculator.customComponentPlaceholder}
-                        className="flex-1 h-10 rounded-xl px-3 bg-zinc-100 text-sm font-medium text-zinc-900 placeholder:text-zinc-400 border border-transparent focus:bg-white focus:border-orange-300 focus:ring-2 focus:ring-orange-500/40 focus:outline-none transition-colors"
+                        slotProps={{
+                          htmlInput: {
+                            maxLength: 50,
+                            'aria-label': t.splitCalculator.customComponentPlaceholder,
+                          },
+                        }}
                       />
                       <div className="min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0">
                         <Switch
@@ -515,14 +535,20 @@ export const ItemizedForm: React.FC<ItemizedFormProps> = ({
                           }}
                         />
                       </div>
-                      <button
-                        type="button"
+                      <IconButton
                         onClick={() => handleRemoveCustomComponent(comp.id)}
                         aria-label={t.common.delete}
-                        className="size-11 -mr-2 rounded-xl text-zinc-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                        sx={{
+                          width: 40,
+                          height: 40,
+                          flexShrink: 0,
+                          borderRadius: '12px',
+                          color: '#A1A1AA',
+                          '&:hover': { color: '#DC2626', backgroundColor: '#FEF2F2' },
+                        }}
                       >
                         <X className="size-4" strokeWidth={2} />
-                      </button>
+                      </IconButton>
                     </div>
 
                     <AnimatePresence initial={false}>
@@ -535,13 +561,15 @@ export const ItemizedForm: React.FC<ItemizedFormProps> = ({
                           transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                           className="overflow-hidden"
                         >
-                          <NominalInput
-                            id={`component-custom-${comp.id}`}
-                            value={comp.amount}
-                            onChange={(amount) => handleUpdateCustomComponent(comp.id, { amount })}
-                            ariaLabel={comp.label || t.splitCalculator.customComponentPlaceholder}
-                            compact
-                          />
+                          <div className="p-1">
+                            <NominalInput
+                              id={`component-custom-${comp.id}`}
+                              value={comp.amount}
+                              onChange={(amount) => handleUpdateCustomComponent(comp.id, { amount })}
+                              ariaLabel={comp.label || t.splitCalculator.customComponentPlaceholder}
+                              compact
+                            />
+                          </div>
                         </motion.div>
                       )}
                     </AnimatePresence>
@@ -566,7 +594,7 @@ export const ItemizedForm: React.FC<ItemizedFormProps> = ({
       {/* Live Per-Member Preview */}
       <section className="space-y-2.5">
         <div className="flex items-center justify-between px-1">
-          <h2 className="text-lg font-semibold tracking-tight text-zinc-900">
+          <h2 className="text-lg font-bold tracking-tight text-zinc-900">
             {t.splitCalculator.livePreviewTitle}
           </h2>
           <span className="text-xs font-semibold text-zinc-500 tabular-nums">

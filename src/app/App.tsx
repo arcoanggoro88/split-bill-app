@@ -8,6 +8,7 @@ import { calculateSplit, SplitCalculatorStep } from '../features/split-calculato
 import { BillSummaryStep } from '../features/bill-summary';
 import { MobileShell } from '../shared/components/MobileShell';
 import { PageTransition } from '../shared/components/PageTransition';
+import { isPaymentDestinationValid } from '../shared/components/PaymentMethodIcon';
 import { WizardHeader } from '../shared/components/WizardHeader';
 import { TWENTY_FOUR_HOURS_MS, useLocalStorageTTL } from '../shared/hooks/useLocalStorageTTL';
 import {
@@ -70,12 +71,15 @@ const SplitzWorkflow: React.FC = () => {
   );
 
   const maxReachableStep = useMemo<number>(() => {
-    const step1Valid = bill.billName.trim().length > 0 && bill.referenceTotal > 0;
+    const step1Valid =
+      bill.billName.trim().length > 0 &&
+      bill.referenceTotal > 0 &&
+      isPaymentDestinationValid(bill.paymentMethods);
     if (!step1Valid) return 1;
     const step2Valid = bill.members.length >= 2;
     if (!step2Valid) return 2;
     return 3;
-  }, [bill.billName, bill.referenceTotal, bill.members.length]);
+  }, [bill.billName, bill.referenceTotal, bill.paymentMethods, bill.members.length]);
 
   const handleUpdateBill = useCallback(
     (patch: Partial<BillState>) => {

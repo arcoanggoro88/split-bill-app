@@ -66,6 +66,10 @@ export interface Translations {
     ctaContinue: string;
     errorBillNameRequired: string;
     errorTotalRequired: string;
+    errorPaymentMethodRequired: string;
+    errorPaymentBankRequired: string;
+    errorPaymentCustomMethodRequired: string;
+    errorPaymentAccountRequired: string;
   };
   memberSelect: {
     title: string;
@@ -246,7 +250,7 @@ export const DICTIONARY: Record<Language, Translations> = {
       referenceTotalHint: 'Isi sesuai total akhir yang tertera pada struk pembayaran.',
       paymentCardTitle: 'Tujuan & Info Pembayaran',
       paymentCardDesc: 'Pilih tujuan transfer/e-wallet atau tulis catatan pengiriman bukti bayar.',
-      paymentPickerLabel: 'Tambah Tujuan Pembayaran',
+      paymentPickerLabel: 'Pilih 1 Metode Pembayaran',
       paymentProviderBankTransfer: 'Bank Transfer',
       paymentProviderOther: 'Lainnya',
       paymentBankNameLabel: 'Nama Bank',
@@ -263,12 +267,16 @@ export const DICTIONARY: Record<Language, Translations> = {
       paymentNotesLabel: 'Catatan / Bukti Bayar',
       paymentPlaceholder: 'cth. Kirim bukti transfer ke grup WhatsApp ya',
       paymentHint: 'Biarkan kosong jika tidak perlu mencantumkan tujuan transfer.',
-      paymentCollapsedEmpty: 'Bank Transfer, GoPay, OVO, DANA, dkk',
+      paymentCollapsedEmpty: 'Pilih Bank Transfer, GoPay, OVO, dkk',
       paymentCollapsedCount: (count) => `${count} tujuan pembayaran`,
       paymentCollapsedNoteAdded: 'Catatan pembayaran diisi',
       ctaContinue: 'Pilih Anggota',
       errorBillNameRequired: 'Nama tagihan wajib diisi.',
       errorTotalRequired: 'Total referensi harus lebih besar dari Rp 0.',
+      errorPaymentMethodRequired: 'Pilih 1 metode pembayaran terlebih dahulu.',
+      errorPaymentBankRequired: 'Nama bank wajib diisi.',
+      errorPaymentCustomMethodRequired: 'Nama metode pembayaran wajib diisi.',
+      errorPaymentAccountRequired: 'Nomor rekening / HP wajib diisi.',
     },
     memberSelect: {
       title: 'Pilih Anggota',
@@ -308,7 +316,7 @@ export const DICTIONARY: Record<Language, Translations> = {
       orderedItemsTitle: 'Daftar Pesanan',
       itemsSubtotalLabel: 'Subtotal Item',
       addItemButton: 'Tambah Item Pesanan',
-      itemNumberLabel: (idx) => `Item #${idx}`,
+      itemNumberLabel: (idx) => `Item ${idx}`,
       itemNamePlaceholder: 'Nama menu / pesanan',
       itemPriceLabel: 'Harga Item',
       itemDiscountLabel: 'Diskon Item',
@@ -336,7 +344,7 @@ export const DICTIONARY: Record<Language, Translations> = {
       livePreviewTitle: 'Pratinjau Per Orang',
       ctaConfirm: 'Konfirmasi & Lihat Ringkasan',
       validationNoItems: 'Tambahkan minimal 1 item pesanan terlebih dahulu.',
-      validationItemMissingName: (idx) => `Nama Item #${idx} wajib diisi.`,
+      validationItemMissingName: (idx) => `Nama Item ${idx} wajib diisi.`,
       validationItemMissingPrice: (name) => `Harga "${name}" harus lebih besar dari Rp 0.`,
       validationItemMissingMembers: (name) => `Pilih minimal 1 anggota untuk "${name}".`,
     },
@@ -449,7 +457,7 @@ export const DICTIONARY: Record<Language, Translations> = {
       referenceTotalHint: 'Enter the final grand total printed on your receipt.',
       paymentCardTitle: 'Payment / Transfer Info',
       paymentCardDesc: 'Add bank or e-wallet destinations and optional proof-of-payment notes.',
-      paymentPickerLabel: 'Add Payment Destination',
+      paymentPickerLabel: 'Select 1 Payment Method',
       paymentProviderBankTransfer: 'Bank Transfer',
       paymentProviderOther: 'Other',
       paymentBankNameLabel: 'Bank Name',
@@ -466,13 +474,17 @@ export const DICTIONARY: Record<Language, Translations> = {
       paymentNotesLabel: 'Notes / Proof of Payment',
       paymentPlaceholder: 'e.g. Send transfer receipt to the WhatsApp group',
       paymentHint: 'Leave blank if you prefer not to include transfer details.',
-      paymentCollapsedEmpty: 'Bank Transfer, GoPay, OVO, DANA, etc.',
+      paymentCollapsedEmpty: 'Choose Bank Transfer, GoPay, OVO, etc.',
       paymentCollapsedCount: (count) =>
         `${count} payment ${count === 1 ? 'destination' : 'destinations'}`,
       paymentCollapsedNoteAdded: 'Payment note added',
       ctaContinue: 'Select Members',
       errorBillNameRequired: 'Please enter a bill name.',
       errorTotalRequired: 'Reference total must be greater than Rp 0.',
+      errorPaymentMethodRequired: 'Please select a payment method.',
+      errorPaymentBankRequired: 'Please enter or select a bank name.',
+      errorPaymentCustomMethodRequired: 'Please enter the payment method name.',
+      errorPaymentAccountRequired: 'Account or phone number is required.',
     },
     memberSelect: {
       title: 'Select Members',
@@ -512,7 +524,7 @@ export const DICTIONARY: Record<Language, Translations> = {
       orderedItemsTitle: 'Ordered Items',
       itemsSubtotalLabel: 'Items Subtotal',
       addItemButton: 'Add Ordered Item',
-      itemNumberLabel: (idx) => `Item #${idx}`,
+      itemNumberLabel: (idx) => `Item ${idx}`,
       itemNamePlaceholder: 'Dish or item name',
       itemPriceLabel: 'Item Price',
       itemDiscountLabel: 'Item Discount',
@@ -540,7 +552,7 @@ export const DICTIONARY: Record<Language, Translations> = {
       livePreviewTitle: 'Live Per-Member Preview',
       ctaConfirm: 'Confirm & View Summary',
       validationNoItems: 'Please add at least 1 ordered item before confirming.',
-      validationItemMissingName: (idx) => `Please enter a name for Item #${idx}.`,
+      validationItemMissingName: (idx) => `Please enter a name for Item ${idx}.`,
       validationItemMissingPrice: (name) => `Price for "${name}" must be greater than Rp 0.`,
       validationItemMissingMembers: (name) => `Assign at least 1 member to "${name}".`,
     },

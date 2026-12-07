@@ -6,16 +6,52 @@ export interface PaymentProviderMeta {
   id: PaymentProvider;
   defaultLabel: string;
   badgeColor: string;
+  tintColor: string;
 }
 
 export const PAYMENT_PROVIDERS: PaymentProviderMeta[] = [
-  { id: 'bank_transfer', defaultLabel: 'Bank Transfer', badgeColor: '#1D4ED8' },
-  { id: 'gopay', defaultLabel: 'GoPay', badgeColor: '#00AED6' },
-  { id: 'ovo', defaultLabel: 'OVO', badgeColor: '#4C3494' },
-  { id: 'dana', defaultLabel: 'DANA', badgeColor: '#118EEA' },
-  { id: 'shopeepay', defaultLabel: 'ShopeePay', badgeColor: '#EE4D2D' },
-  { id: 'linkaja', defaultLabel: 'LinkAja', badgeColor: '#E52521' },
-  { id: 'other', defaultLabel: 'Other', badgeColor: '#EA580C' },
+  {
+    id: 'bank_transfer',
+    defaultLabel: 'Bank Transfer',
+    badgeColor: '#1D4ED8',
+    tintColor: '#EFF6FF',
+  },
+  {
+    id: 'gopay',
+    defaultLabel: 'GoPay',
+    badgeColor: '#00AED6',
+    tintColor: '#E6F7FB',
+  },
+  {
+    id: 'ovo',
+    defaultLabel: 'OVO',
+    badgeColor: '#4C3494',
+    tintColor: '#F3EFFA',
+  },
+  {
+    id: 'dana',
+    defaultLabel: 'DANA',
+    badgeColor: '#118EEA',
+    tintColor: '#EBF5FE',
+  },
+  {
+    id: 'shopeepay',
+    defaultLabel: 'ShopeePay',
+    badgeColor: '#EE4D2D',
+    tintColor: '#FEF0ED',
+  },
+  {
+    id: 'linkaja',
+    defaultLabel: 'LinkAja',
+    badgeColor: '#E52521',
+    tintColor: '#FDECEC',
+  },
+  {
+    id: 'other',
+    defaultLabel: 'Other',
+    badgeColor: '#EA580C',
+    tintColor: '#FFF3EB',
+  },
 ];
 
 export const POPULAR_BANKS = [
@@ -28,40 +64,47 @@ export const POPULAR_BANKS = [
   'BSI',
 ] as const;
 
+const PROVIDER_COLOR_MAP: Record<PaymentProvider, string> = {
+  bank_transfer: '#1D4ED8',
+  gopay: '#00AED6',
+  ovo: '#4C3494',
+  dana: '#118EEA',
+  shopeepay: '#EE4D2D',
+  linkaja: '#E52521',
+  other: '#EA580C',
+};
+
 interface PaymentMethodIconProps {
   provider: PaymentProvider;
   size?: 'sm' | 'md';
+  active?: boolean;
 }
 
 /**
  * Clean, flat, export-safe inline SVG / lucide-react payment provider badges.
- * Zero gradients, zero external URLs, zero emojis (safe for html-to-image PNG export).
+ * When `active` is true (selected or displayed on summary/receipt), renders vibrant
+ * brand color background; when false, renders muted neutral badge until selected.
  */
 export const PaymentMethodIcon: React.FC<PaymentMethodIconProps> = ({
   provider,
   size = 'md',
+  active = true,
 }) => {
   const isSmall = size === 'sm';
   const boxClass = isSmall ? 'size-6 rounded-lg' : 'size-9 rounded-xl';
   const iconClass = isSmall ? 'size-3.5' : 'size-4.5';
 
-  switch (provider) {
-    case 'bank_transfer':
-      return (
-        <span
-          className={`${boxClass} bg-[#1D4ED8] text-white inline-flex items-center justify-center shrink-0`}
-          aria-hidden="true"
-        >
-          <Landmark className={iconClass} strokeWidth={2} />
-        </span>
-      );
+  const containerStyle: React.CSSProperties = active
+    ? { backgroundColor: PROVIDER_COLOR_MAP[provider], color: '#FFFFFF' }
+    : { backgroundColor: '#E4E4E7', color: '#71717A' };
 
-    case 'gopay':
-      return (
-        <span
-          className={`${boxClass} bg-[#00AED6] text-white inline-flex items-center justify-center shrink-0`}
-          aria-hidden="true"
-        >
+  const renderGlyph = () => {
+    switch (provider) {
+      case 'bank_transfer':
+        return <Landmark className={iconClass} strokeWidth={2} />;
+
+      case 'gopay':
+        return (
           <svg viewBox="0 0 24 24" className={iconClass} fill="none">
             <rect
               x="3.5"
@@ -75,27 +118,17 @@ export const PaymentMethodIcon: React.FC<PaymentMethodIconProps> = ({
             <circle cx="15.5" cy="12" r="2" fill="currentColor" />
             <path d="M7.5 10.2h3.5" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
           </svg>
-        </span>
-      );
+        );
 
-    case 'ovo':
-      return (
-        <span
-          className={`${boxClass} bg-[#4C3494] text-white inline-flex items-center justify-center shrink-0`}
-          aria-hidden="true"
-        >
+      case 'ovo':
+        return (
           <svg viewBox="0 0 24 24" className={iconClass} fill="none">
             <circle cx="12" cy="12" r="6.5" stroke="currentColor" strokeWidth="3.2" />
           </svg>
-        </span>
-      );
+        );
 
-    case 'dana':
-      return (
-        <span
-          className={`${boxClass} bg-[#118EEA] text-white inline-flex items-center justify-center shrink-0`}
-          aria-hidden="true"
-        >
+      case 'dana':
+        return (
           <svg viewBox="0 0 24 24" className={iconClass} fill="none">
             <path
               d="M5 9.2c2.2-1.2 4.6-1.2 7 0s4.8 1.2 7 0v5.6c-2.2 1.2-4.6 1.2-7 0s-4.8-1.2-7 0V9.2Z"
@@ -104,15 +137,10 @@ export const PaymentMethodIcon: React.FC<PaymentMethodIconProps> = ({
               strokeLinejoin="round"
             />
           </svg>
-        </span>
-      );
+        );
 
-    case 'shopeepay':
-      return (
-        <span
-          className={`${boxClass} bg-[#EE4D2D] text-white inline-flex items-center justify-center shrink-0`}
-          aria-hidden="true"
-        >
+      case 'shopeepay':
+        return (
           <svg viewBox="0 0 24 24" className={iconClass} fill="none">
             <path
               d="M6.5 8.5h11l-1 10.5a2 2 0 0 1-2 1.8h-5a2 2 0 0 1-2-1.8l-1-10.5Z"
@@ -133,15 +161,10 @@ export const PaymentMethodIcon: React.FC<PaymentMethodIconProps> = ({
               strokeLinecap="round"
             />
           </svg>
-        </span>
-      );
+        );
 
-    case 'linkaja':
-      return (
-        <span
-          className={`${boxClass} bg-[#E52521] text-white inline-flex items-center justify-center shrink-0`}
-          aria-hidden="true"
-        >
+      case 'linkaja':
+        return (
           <svg viewBox="0 0 24 24" className={iconClass} fill="none">
             <path
               d="M10 13.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5L11 7.5"
@@ -156,20 +179,23 @@ export const PaymentMethodIcon: React.FC<PaymentMethodIconProps> = ({
               strokeLinecap="round"
             />
           </svg>
-        </span>
-      );
+        );
 
-    case 'other':
-    default:
-      return (
-        <span
-          className={`${boxClass} bg-orange-600 text-white inline-flex items-center justify-center shrink-0`}
-          aria-hidden="true"
-        >
-          <CreditCard className={iconClass} strokeWidth={2} />
-        </span>
-      );
-  }
+      case 'other':
+      default:
+        return <CreditCard className={iconClass} strokeWidth={2} />;
+    }
+  };
+
+  return (
+    <span
+      style={containerStyle}
+      className={`${boxClass} inline-flex items-center justify-center shrink-0 transition-colors duration-150`}
+      aria-hidden="true"
+    >
+      {renderGlyph()}
+    </span>
+  );
 };
 
 export function getActivePaymentMethods(
@@ -182,6 +208,25 @@ export function getActivePaymentMethods(
       m.providerLabel.trim().length > 0 ||
       m.accountHolder.trim().length > 0
   );
+}
+
+/**
+ * Validates that the required single payment destination is properly configured:
+ * - Exactly 1 method selected
+ * - Account / phone number is non-empty
+ * - Bank name (for bank_transfer) or custom method name (for other) is non-empty
+ */
+export function isPaymentDestinationValid(methods?: PaymentDestination[]): boolean {
+  const dest = methods?.[0];
+  if (!dest) return false;
+  if (dest.accountNumber.trim().length === 0) return false;
+  if (
+    (dest.provider === 'bank_transfer' || dest.provider === 'other') &&
+    dest.providerLabel.trim().length === 0
+  ) {
+    return false;
+  }
+  return true;
 }
 
 export function formatPaymentMethodTitle(

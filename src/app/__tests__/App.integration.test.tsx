@@ -8,27 +8,40 @@ describe('Splitz Full Wizard Integration & Persistence', () => {
     window.scrollTo = vi.fn();
   });
 
-  it('completes Equal Split TC-01, switches ID/EN, survives reload, and wipes localStorage on New Bill', () => {
+  it('requires single payment destination on Step 1, completes Equal Split TC-01, switches ID/EN, survives reload, and wipes localStorage on New Bill', () => {
     const { unmount } = render(<App />);
 
     // Default language is ID; switch to EN
     fireEvent.click(screen.getByRole('button', { name: 'EN' }));
     expect(screen.getByText('Bill Setup')).toBeInTheDocument();
 
-    // Step 1: Bill Setup
+    // Step 1: Fill Bill Name & Reference Total, leave Payment empty and click Select Members
     fireEvent.change(screen.getByLabelText('Bill Name'), {
       target: { value: 'Toll & Fuel Split' },
     });
     fireEvent.change(screen.getByLabelText('Reference Total Amount'), {
       target: { value: '100000' },
     });
+
     const paymentToggle = screen.getByRole('button', { name: /Payment \/ Transfer Info/i });
     expect(paymentToggle).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(paymentToggle);
+
+    fireEvent.click(screen.getByRole('button', { name: /Select Members/i }));
+
+    // Should stay on Step 1 and automatically expand the Payment accordion with validation error
     expect(paymentToggle).toHaveAttribute('aria-expanded', 'true');
-    fireEvent.change(screen.getByLabelText('Payment / Transfer Info'), {
-      target: { value: 'BCA 1234567890 a.n. Budi' },
+    expect(screen.getByRole('alert')).toHaveTextContent('Please select a payment method.');
+
+    // Select Bank Transfer -> BCA -> fill account number & holder
+    fireEvent.click(screen.getByRole('button', { name: 'Bank Transfer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'BCA' }));
+    fireEvent.change(screen.getByLabelText('Account Number'), {
+      target: { value: '1234567890' },
     });
+    fireEvent.change(screen.getByLabelText('Account Holder'), {
+      target: { value: 'Budi' },
+    });
+
     fireEvent.click(screen.getByRole('button', { name: /Select Members/i }));
 
     // Step 2: Member Selection (3 members: Andi, Budi, Citra)
@@ -50,7 +63,8 @@ describe('Splitz Full Wizard Integration & Persistence', () => {
 
     // Step 4: Summary screen
     expect(screen.getByRole('heading', { name: 'Member Breakdown' })).toBeInTheDocument();
-    expect(screen.getAllByText('BCA 1234567890 a.n. Budi').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/Bank Transfer — BCA/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/1234567890/).length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText('Rp 100.000').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Rp 33.333,33').length).toBeGreaterThanOrEqual(3);
 
@@ -66,7 +80,7 @@ describe('Splitz Full Wizard Integration & Persistence', () => {
 
     render(<App />);
     expect(screen.getByRole('heading', { name: 'Rincian Per Anggota' })).toBeInTheDocument();
-    expect(screen.getAllByText('BCA 1234567890 a.n. Budi').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/1234567890/).length).toBeGreaterThanOrEqual(2);
 
     // TC-04 Case B: Click "Selesai / Buat Tagihan Baru" -> Confirm -> instant localStorage wipe & Step 1
     fireEvent.click(screen.getByRole('button', { name: /Selesai \/ Buat Tagihan Baru/i }));
@@ -76,13 +90,13 @@ describe('Splitz Full Wizard Integration & Persistence', () => {
     expect(screen.getByText('Atur Tagihan')).toBeInTheDocument();
   });
 
-  it('completes TC-02 Itemized Split end-to-end with MUI switches, shared items, reconciliation, and summary breakdown', () => {
+  it('completes TC-02 Itemized Split end-to-end with GoPay, Item 1/2/3 labels, MUI switches, and summary breakdown', () => {
     render(<App />);
 
     // Switch to English
     fireEvent.click(screen.getByRole('button', { name: 'EN' }));
 
-    // Step 1: Bill Setup
+    // Step 1: Bill Setup with GoPay
     fireEvent.change(screen.getByLabelText('Bill Name'), {
       target: { value: 'Friday Pizza Night' },
     });
@@ -90,10 +104,10 @@ describe('Splitz Full Wizard Integration & Persistence', () => {
       target: { value: '198000' },
     });
     const paymentToggle = screen.getByRole('button', { name: /Payment \/ Transfer Info/i });
-    expect(paymentToggle).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(paymentToggle);
-    fireEvent.change(screen.getByLabelText('Payment / Transfer Info'), {
-      target: { value: 'BCA 1234567890 a.n. Budi / GoPay 0812xxx' },
+    fireEvent.click(screen.getByRole('button', { name: 'GoPay' }));
+    fireEvent.change(screen.getByLabelText('Phone / Account'), {
+      target: { value: '08123456789' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Select Members/i }));
 
@@ -106,8 +120,10 @@ describe('Splitz Full Wizard Integration & Persistence', () => {
     }
     fireEvent.click(screen.getByRole('button', { name: /Configure Split/i }));
 
-    // Step 3: Switch to Itemized Split (auto-seeds Item #1)
+    // Step 3: Switch to Itemized Split (auto-seeds Item 1)
     fireEvent.click(screen.getByRole('tab', { name: 'Itemized Split' }));
+    expect(screen.getByText('Item 1')).toBeInTheDocument();
+    expect(screen.queryByText('Item #1')).not.toBeInTheDocument();
 
     // Fill Item 1: Meat Lovers Pizza (Rp 120.000, shared by All)
     const nameInputs1 = screen.getAllByLabelText('Dish or item name');
@@ -117,6 +133,7 @@ describe('Splitz Full Wizard Integration & Persistence', () => {
 
     // Add & Fill Item 2: Iced Latte (Rp 35.000, Discount Rp 5.000, Andi)
     fireEvent.click(screen.getByRole('button', { name: /Add Ordered Item/i }));
+    expect(screen.getByText('Item 2')).toBeInTheDocument();
     const nameInputs2 = screen.getAllByLabelText('Dish or item name');
     fireEvent.change(nameInputs2[1], { target: { value: 'Iced Latte' } });
     fireEvent.change(screen.getAllByLabelText('Item Price')[1], { target: { value: '35000' } });
@@ -125,6 +142,7 @@ describe('Splitz Full Wizard Integration & Persistence', () => {
 
     // Add & Fill Item 3: Matcha Latte (Rp 30.000, Budi)
     fireEvent.click(screen.getByRole('button', { name: /Add Ordered Item/i }));
+    expect(screen.getByText('Item 3')).toBeInTheDocument();
     const nameInputs3 = screen.getAllByLabelText('Dish or item name');
     fireEvent.change(nameInputs3[2], { target: { value: 'Matcha Latte' } });
     fireEvent.change(screen.getAllByLabelText('Item Price')[2], { target: { value: '30000' } });
@@ -165,7 +183,7 @@ describe('Splitz Full Wizard Integration & Persistence', () => {
     expect(screen.getAllByText('+Rp 3.500').length).toBeGreaterThanOrEqual(2);
   });
 
-  it('adds Bank Transfer (BCA), GoPay, and OVO on Step 1, displays them on Step 4 Summary, and persists across reload', () => {
+  it('restricts payment destination strictly to 1 method (switching replaces previous method) and persists across reload', () => {
     const { unmount } = render(<App />);
 
     fireEvent.click(screen.getByRole('button', { name: 'EN' }));
@@ -176,30 +194,22 @@ describe('Splitz Full Wizard Integration & Persistence', () => {
       target: { value: '90000' },
     });
 
-    // Expand optional Payment accordion
+    // Expand Payment accordion
     const paymentToggle = screen.getByRole('button', { name: /Payment \/ Transfer Info/i });
     expect(paymentToggle).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(paymentToggle);
     expect(paymentToggle).toHaveAttribute('aria-expanded', 'true');
 
-    // Add Bank Transfer -> select BCA -> fill account number & holder
+    // First select Bank Transfer -> BCA -> 1234567890
     fireEvent.click(screen.getByRole('button', { name: 'Bank Transfer' }));
     fireEvent.click(screen.getByRole('button', { name: 'BCA' }));
     fireEvent.change(screen.getByLabelText('Account Number'), {
       target: { value: '1234567890' },
     });
-    fireEvent.change(screen.getByLabelText('Account Holder'), {
-      target: { value: 'Budi' },
-    });
 
-    // Add GoPay & OVO
-    fireEvent.click(screen.getByRole('button', { name: 'GoPay' }));
-    fireEvent.change(screen.getAllByLabelText('Phone / Account')[0], {
-      target: { value: '08123456789' },
-    });
-
+    // Switch to OVO -> replaces Bank Transfer with OVO (only 1 method allowed)
     fireEvent.click(screen.getByRole('button', { name: 'OVO' }));
-    fireEvent.change(screen.getAllByLabelText('Phone / Account')[1], {
+    fireEvent.change(screen.getByLabelText('Phone / Account'), {
       target: { value: '08129998887' },
     });
 
@@ -214,18 +224,16 @@ describe('Splitz Full Wizard Integration & Persistence', () => {
     fireEvent.click(screen.getByRole('button', { name: /Configure Split/i }));
     fireEvent.click(screen.getByRole('button', { name: /Confirm & View Summary/i }));
 
-    // Verify all 3 destinations appear on Summary & PNG export card
-    expect(screen.getAllByText(/Bank Transfer — BCA/i).length).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByText(/1234567890/).length).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByText(/08123456789/).length).toBeGreaterThanOrEqual(2);
+    // Only OVO appears on Summary & PNG export card (Bank Transfer was replaced)
     expect(screen.getAllByText(/08129998887/).length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText(/Bank Transfer — BCA/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/1234567890/)).not.toBeInTheDocument();
 
     // Reload persistence check
     unmount();
     cleanup();
     render(<App />);
-    expect(screen.getAllByText(/Bank Transfer — BCA/i).length).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByText(/08123456789/).length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText(/08129998887/).length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText(/Bank Transfer — BCA/i)).not.toBeInTheDocument();
   });
 });

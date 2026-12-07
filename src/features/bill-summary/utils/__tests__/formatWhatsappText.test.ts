@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { formatWhatsappText } from '../formatWhatsappText';
+import { describe, expect, it, vi } from 'vitest';
+import { formatWhatsappText, shareWhatsappSummary } from '../formatWhatsappText';
 import { calculateSplit } from '../../../split-calculator/utils/calculateSplit';
 import { BillState, DEFAULT_RECEIPT_COMPONENTS } from '../../../../shared/types/bill.types';
 
@@ -174,5 +174,22 @@ describe('formatWhatsappText — Emoji-Free & Multilingual Parity', () => {
 
     expect(textEn).toContain('*PAYMENT INFO*');
     expect(textEn).toContain('- *Bank Transfer — BCA*: 1234567890 (a.n. Budi Santoso)');
+  });
+
+  it('opens wa.me redirect link directly in a new browser tab', () => {
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const sampleText = '*RINGKASAN TAGIHAN: Ramen*';
+
+    const outcome = shareWhatsappSummary(sampleText);
+
+    expect(outcome).toBe('opened');
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(openSpy).toHaveBeenCalledWith(
+      `https://wa.me/?text=${encodeURIComponent(sampleText)}`,
+      '_blank',
+      'noopener,noreferrer'
+    );
+
+    openSpy.mockRestore();
   });
 });

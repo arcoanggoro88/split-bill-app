@@ -1,5 +1,7 @@
 import React, { useRef, useState } from 'react';
+import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
+import IconButton from '@mui/material/IconButton';
 import {
   AlertCircle,
   Check,
@@ -59,12 +61,10 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
   const hasPaymentSection =
     activePaymentMethods.length > 0 || trimmedPaymentNote.length > 0;
 
-  const handleShareWhatsapp = async () => {
+  const handleShareWhatsapp = () => {
     const text = formatWhatsappText(bill, calculation, language);
-    const outcome = await shareWhatsappSummary(text, bill.billName.trim());
-    if (outcome === 'fallback-opened') {
-      onShowToast(t.summary.toastWhatsappCopied);
-    }
+    shareWhatsappSummary(text);
+    onShowToast(t.summary.toastWhatsappCopied);
   };
 
   const handleCopyText = async () => {
@@ -248,18 +248,26 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
                           </p>
                         )}
                       </div>
-                      <button
-                        type="button"
+                      <IconButton
                         onClick={() => handleCopySingleMethod(dest.id, copyTarget)}
                         aria-label={`${t.common.copy} ${title}`}
-                        className="size-11 -mr-1 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200/80 text-zinc-700 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                        sx={{
+                          width: 44,
+                          height: 44,
+                          mr: -0.5,
+                          borderRadius: '12px',
+                          backgroundColor: '#FFFFFF',
+                          border: '1px solid rgba(228, 228, 231, 0.8)',
+                          color: '#3F3F46',
+                          '&:hover': { backgroundColor: '#F4F4F5' },
+                        }}
                       >
                         {isCopied ? (
                           <Check className="size-4 text-green-600" strokeWidth={2.25} />
                         ) : (
                           <Copy className="size-4" strokeWidth={1.75} />
                         )}
-                      </button>
+                      </IconButton>
                     </li>
                   );
                 })}
@@ -288,7 +296,7 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
         {/* Full Per-Member Breakdown Cards */}
         <section className="space-y-3">
           <div className="flex items-center justify-between px-1">
-            <h2 className="text-lg font-semibold tracking-tight text-zinc-900">
+            <h2 className="text-lg font-bold tracking-tight text-zinc-900">
               {t.summary.memberBreakdownTitle}
             </h2>
             <span className="text-xs font-semibold text-zinc-500 tabular-nums">
@@ -520,7 +528,7 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
         primaryLabel={t.summary.btnDoneNewBill}
         primaryIcon={<RotateCcw className="size-4" strokeWidth={2} />}
         onPrimaryClick={() => setResetDialogOpen(true)}
-        primaryVariant="dark"
+        primaryVariant="subtle"
       />
 
       {/* Scoped MUI Dialog for Instant localStorage Wipe Confirmation */}
@@ -548,20 +556,27 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-1">
-            <button
-              type="button"
+            <Button
+              variant="text"
               onClick={() => setResetDialogOpen(false)}
-              className="min-h-[44px] px-4 rounded-xl bg-zinc-100 hover:bg-zinc-200/80 text-zinc-700 text-sm font-semibold transition-colors cursor-pointer"
+              sx={{
+                minHeight: 44,
+                px: 2,
+                backgroundColor: '#F4F4F5',
+                color: '#3F3F46',
+                '&:hover': { backgroundColor: '#E4E4E7' },
+              }}
             >
               {t.common.cancel}
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="contained"
+              color="primary"
               onClick={handleConfirmReset}
-              className="min-h-[44px] px-4 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold transition-colors cursor-pointer"
+              sx={{ minHeight: 44, px: 2 }}
             >
               {t.summary.resetDialogConfirm}
-            </button>
+            </Button>
           </div>
         </div>
       </Dialog>

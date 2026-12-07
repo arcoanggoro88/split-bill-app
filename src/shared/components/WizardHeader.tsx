@@ -107,7 +107,7 @@ export const WizardHeader: React.FC<WizardHeaderProps> = ({
           <p className="text-[10px] font-semibold uppercase tracking-wide text-orange-100">
             {t.steps.stepOf(currentStep, 3)}
           </p>
-          <h1 className="mt-0.5 text-lg font-bold tracking-tight text-white leading-tight truncate">
+          <h1 className="mt-0.5 text-2xl font-bold tracking-tight text-white leading-tight truncate">
             {title}
           </h1>
           <p className="mt-0.5 text-xs text-orange-100 truncate">{subtitle}</p>

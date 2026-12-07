@@ -31,7 +31,7 @@ export const ComponentCard: React.FC<ComponentCardProps> = ({
   switchAriaLabel,
 }) => {
   return (
-    <div className="bg-white rounded-2xl p-4 border border-zinc-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors duration-150">
+    <div className="bg-white rounded-2xl p-5 border border-zinc-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors duration-150">
       <div className="flex items-start gap-3">
         <div className="size-10 rounded-full bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
           {icon}
@@ -63,7 +63,7 @@ export const ComponentCard: React.FC<ComponentCardProps> = ({
             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden"
           >
-            <div className="mt-3 pt-3 border-t border-zinc-100">
+            <div className="mt-3 pt-3 px-0.5 pb-1 border-t border-zinc-100">
               <NominalInput
                 id={inputId}
                 value={amount}
