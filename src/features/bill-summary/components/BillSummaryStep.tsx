@@ -1,0 +1,570 @@
+import React, { useRef, useState } from 'react';
+import Dialog from '@mui/material/Dialog';
+import {
+  AlertCircle,
+  Check,
+  CheckCircle2,
+  Copy,
+  RotateCcw,
+  Wallet,
+} from 'lucide-react';
+import { useLanguage } from '../../../app/providers/LanguageProvider';
+import { FloatingActionDock } from '../../../shared/components/FloatingActionDock';
+import {
+  formatPaymentMethodTitle,
+  getActivePaymentMethods,
+  PaymentMethodIcon,
+} from '../../../shared/components/PaymentMethodIcon';
+import { BillState, SplitCalculationResult } from '../../../shared/types/bill.types';
+import {
+  formatRupiah,
+  formatSharePercent,
+  formatSignedRupiah,
+} from '../../../shared/utils/formatCurrency';
+import { downloadSummaryPng, shareSummaryPng } from '../utils/exportSummaryImage';
+import {
+  copyTextToClipboard,
+  formatWhatsappText,
+  shareWhatsappSummary,
+} from '../utils/formatWhatsappText';
+import { ShareActionBar } from './ShareActionBar';
+import { SummaryHeroHeader } from './SummaryHeroHeader';
+import { SummaryReceiptCard } from './SummaryReceiptCard';
+
+interface BillSummaryStepProps {
+  bill: BillState;
+  calculation: SplitCalculationResult;
+  onEditBill: () => void;
+  onResetBill: () => void;
+  onShowToast: (message: string) => void;
+}
+
+export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
+  bill,
+  calculation,
+  onEditBill,
+  onResetBill,
+  onShowToast,
+}) => {
+  const { language, t } = useLanguage();
+  const receiptRef = useRef<HTMLDivElement | null>(null);
+
+  const [isExporting, setIsExporting] = useState(false);
+  const [paymentCopied, setPaymentCopied] = useState(false);
+  const [copiedMethodId, setCopiedMethodId] = useState<string | null>(null);
+  const [resetDialogOpen, setResetDialogOpen] = useState(false);
+
+  const activePaymentMethods = getActivePaymentMethods(bill.paymentMethods);
+  const trimmedPaymentNote = bill.paymentInfo.trim();
+  const hasPaymentSection =
+    activePaymentMethods.length > 0 || trimmedPaymentNote.length > 0;
+
+  const handleShareWhatsapp = async () => {
+    const text = formatWhatsappText(bill, calculation, language);
+    const outcome = await shareWhatsappSummary(text, bill.billName.trim());
+    if (outcome === 'fallback-opened') {
+      onShowToast(t.summary.toastWhatsappCopied);
+    }
+  };
+
+  const handleCopyText = async () => {
+    const text = formatWhatsappText(bill, calculation, language);
+    await copyTextToClipboard(text);
+    onShowToast(t.summary.toastTextCopied);
+  };
+
+  const handleSharePng = async () => {
+    if (!receiptRef.current || isExporting) return;
+    setIsExporting(true);
+    try {
+      const outcome = await shareSummaryPng(
+        receiptRef.current,
+        bill.billName,
+        bill.billName.trim()
+      );
+      if (outcome === 'shared') {
+        onShowToast(t.summary.toastImageShared);
+      } else if (outcome === 'fallback-downloaded') {
+        onShowToast(t.summary.toastImageFallbackDownload);
+      }
+    } catch {
+      onShowToast(t.summary.toastExportFailed);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleDownloadPng = async () => {
+    if (!receiptRef.current || isExporting) return;
+    setIsExporting(true);
+    try {
+      await downloadSummaryPng(receiptRef.current, bill.billName);
+      onShowToast(t.summary.toastImageDownloaded);
+    } catch {
+      onShowToast(t.summary.toastExportFailed);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleCopyPaymentInfo = async () => {
+    const lines: string[] = activePaymentMethods.map((dest) => {
+      const title = formatPaymentMethodTitle(dest, {
+        bankTransfer: t.billSetup.paymentProviderBankTransfer,
+        other: t.billSetup.paymentProviderOther,
+      });
+      const acct = dest.accountNumber.trim();
+      const holder = dest.accountHolder.trim();
+      const details = [acct, holder ? `${t.summary.paymentHolderPrefix} ${holder}` : '']
+        .filter(Boolean)
+        .join(' ');
+      return details ? `${title}: ${details}` : title;
+    });
+    if (trimmedPaymentNote) {
+      lines.push(trimmedPaymentNote);
+    }
+    const payload = lines.join('\n').trim();
+    if (!payload) return;
+    await copyTextToClipboard(payload);
+    setPaymentCopied(true);
+    onShowToast(t.summary.paymentCopied);
+    window.setTimeout(() => setPaymentCopied(false), 2000);
+  };
+
+  const handleCopySingleMethod = async (id: string, value: string) => {
+    const clean = value.trim();
+    if (!clean) return;
+    await copyTextToClipboard(clean);
+    setCopiedMethodId(id);
+    onShowToast(t.summary.paymentNumberCopied);
+    window.setTimeout(() => {
+      setCopiedMethodId((curr) => (curr === id ? null : curr));
+    }, 2000);
+  };
+
+  const handleConfirmReset = () => {
+    setResetDialogOpen(false);
+    onResetBill();
+  };
+
+  const diffAbs = Math.abs(calculation.reconciliationDiff);
+  const diffLabel = calculation.isReconciled
+    ? t.splitCalculator.matchesReceipt
+    : calculation.reconciliationDiff > 0
+      ? t.splitCalculator.differenceOver(formatRupiah(diffAbs))
+      : t.splitCalculator.differenceUnder(formatRupiah(diffAbs));
+
+  return (
+    <div className="flex-1 flex flex-col">
+      <SummaryHeroHeader
+        billName={bill.billName}
+        confirmedAt={bill.confirmedAt}
+        grandTotal={calculation.grandTotal}
+        isExporting={isExporting}
+        onShareWhatsapp={handleShareWhatsapp}
+        onSharePng={handleSharePng}
+        onDownloadPng={handleDownloadPng}
+        onRequestNewBill={() => setResetDialogOpen(true)}
+      />
+
+      <main className="flex-1 px-4 pt-4 pb-28 space-y-5">
+        {/* Status & Reconciliation Strip */}
+        <div className="bg-white rounded-2xl px-4 py-3 border border-zinc-200/80 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            {calculation.isReconciled ? (
+              <CheckCircle2 className="size-4 text-green-600 shrink-0" strokeWidth={2} />
+            ) : (
+              <AlertCircle className="size-4 text-amber-600 shrink-0" strokeWidth={2} />
+            )}
+            <span
+              className={`text-xs font-semibold truncate ${
+                calculation.isReconciled ? 'text-green-700' : 'text-amber-700'
+              }`}
+            >
+              {calculation.mode === 'equal' ? t.summary.modeEqualLabel : diffLabel}
+            </span>
+          </div>
+          <span className="px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-700 text-[11px] font-semibold shrink-0 tabular-nums">
+            {calculation.memberBreakdowns.length}{' '}
+            {calculation.memberBreakdowns.length === 1 ? t.common.person : t.common.people}
+          </span>
+        </div>
+
+        {/* Optional Payment Info Card */}
+        {hasPaymentSection && (
+          <section className="bg-white rounded-2xl p-4 border border-zinc-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="size-9 rounded-full bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
+                  <Wallet className="size-4.5" strokeWidth={1.75} />
+                </div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                  {t.summary.paymentInfoTitle}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyPaymentInfo}
+                aria-label={t.summary.paymentCopyAll}
+                className="min-h-[36px] px-2.5 rounded-xl bg-zinc-100 hover:bg-zinc-200/80 text-zinc-700 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer"
+              >
+                {paymentCopied ? (
+                  <Check className="size-3.5 text-green-600" strokeWidth={2.25} />
+                ) : (
+                  <Copy className="size-3.5" strokeWidth={1.75} />
+                )}
+                <span>{paymentCopied ? t.common.copied : t.summary.paymentCopyAll}</span>
+              </button>
+            </div>
+
+            {activePaymentMethods.length > 0 && (
+              <ul className="space-y-2">
+                {activePaymentMethods.map((dest) => {
+                  const title = formatPaymentMethodTitle(dest, {
+                    bankTransfer: t.billSetup.paymentProviderBankTransfer,
+                    other: t.billSetup.paymentProviderOther,
+                  });
+                  const acct = dest.accountNumber.trim();
+                  const holder = dest.accountHolder.trim();
+                  const copyTarget = acct || holder || title;
+                  const isCopied = copiedMethodId === dest.id;
+
+                  return (
+                    <li
+                      key={dest.id}
+                      className="rounded-xl bg-[#FAF8F6] border border-zinc-200/70 p-2.5 flex items-center gap-3"
+                    >
+                      <PaymentMethodIcon provider={dest.provider} size="md" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold text-zinc-700 truncate">{title}</p>
+                        {acct && (
+                          <p className="text-sm font-bold text-zinc-900 tabular-nums truncate">
+                            {acct}
+                          </p>
+                        )}
+                        {holder && (
+                          <p className="text-xs text-zinc-500 truncate">
+                            {t.summary.paymentHolderPrefix} {holder}
+                          </p>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleCopySingleMethod(dest.id, copyTarget)}
+                        aria-label={`${t.common.copy} ${title}`}
+                        className="size-11 -mr-1 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200/80 text-zinc-700 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                      >
+                        {isCopied ? (
+                          <Check className="size-4 text-green-600" strokeWidth={2.25} />
+                        ) : (
+                          <Copy className="size-4" strokeWidth={1.75} />
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            {trimmedPaymentNote && (
+              <div
+                className={
+                  activePaymentMethods.length > 0 ? 'border-t border-zinc-100 pt-2.5' : ''
+                }
+              >
+                {activePaymentMethods.length > 0 && (
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-400 mb-1">
+                    {t.summary.paymentNotesSubtitle}
+                  </p>
+                )}
+                <p className="text-sm font-medium text-zinc-900 whitespace-pre-wrap break-words leading-relaxed">
+                  {trimmedPaymentNote}
+                </p>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Full Per-Member Breakdown Cards */}
+        <section className="space-y-3">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-lg font-semibold tracking-tight text-zinc-900">
+              {t.summary.memberBreakdownTitle}
+            </h2>
+            <span className="text-xs font-semibold text-zinc-500 tabular-nums">
+              {calculation.mode === 'equal'
+                ? t.summary.modeEqualLabel
+                : t.summary.modeItemizedLabel}
+            </span>
+          </div>
+
+          <div className="space-y-3">
+            {calculation.memberBreakdowns.map((member) => (
+              <article
+                key={member.memberId}
+                className="bg-white rounded-2xl p-4 border border-zinc-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+              >
+                {/* Header Row */}
+                <div className="flex items-center gap-3">
+                  <div className="size-10 rounded-full bg-orange-50 border border-orange-100 text-orange-700 text-xs font-bold flex items-center justify-center shrink-0 select-none">
+                    {member.initials}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-[15px] font-semibold text-zinc-900 truncate">
+                      {member.memberName}
+                    </h3>
+                    <p className="text-xs text-zinc-500">
+                      {calculation.mode === 'equal'
+                        ? t.summary.equalShareMeta(calculation.memberBreakdowns.length)
+                        : t.summary.itemizedMeta(
+                            member.itemShares.length,
+                            formatSharePercent(member.weight)
+                          )}
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-[15px] font-bold text-zinc-900 tabular-nums">
+                      {formatRupiah(member.finalTotal)}
+                    </p>
+                    {member.globalDiscountShare > 0 && (
+                      <p className="text-[11px] font-medium text-green-600 tabular-nums">
+                        {formatSignedRupiah(-member.globalDiscountShare)}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Itemized Breakdown Lines */}
+                {calculation.mode === 'itemized' && (
+                  <div className="border-t border-zinc-100 mt-3 pt-2.5 space-y-1.5">
+                    {member.itemShares.length === 0 ? (
+                      <p className="text-xs text-zinc-400 italic">{t.summary.noAssignedItems}</p>
+                    ) : (
+                      member.itemShares.map((item) => (
+                        <div
+                          key={item.itemId}
+                          className="flex items-start justify-between gap-2 text-xs"
+                        >
+                          <div className="min-w-0 text-zinc-700">
+                            <span className="font-medium text-zinc-800">{item.itemName}</span>
+                            {item.sharedCount > 1 && (
+                              <span className="ml-1.5 px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-500 text-[10px] font-semibold">
+                                {t.summary.sharedTag(item.sharedCount)}
+                              </span>
+                            )}
+                            {item.itemDiscount > 0 && (
+                              <span className="block text-[11px] text-green-600 tabular-nums">
+                                {t.summary.itemDiscountNote(formatRupiah(item.itemDiscount))}
+                              </span>
+                            )}
+                          </div>
+                          <span className="font-medium text-zinc-800 tabular-nums shrink-0">
+                            {formatRupiah(item.shareAmount)}
+                          </span>
+                        </div>
+                      ))
+                    )}
+
+                    {/* Proportional Receipt Adjustments */}
+                    {(member.globalDiscountShare > 0 ||
+                      member.taxShare > 0 ||
+                      member.serviceFeeShare > 0 ||
+                      member.additionalFeeShare > 0) && (
+                      <div className="pt-1.5 mt-1.5 border-t border-dashed border-zinc-100 space-y-1 text-xs">
+                        {member.globalDiscountShare > 0 && (
+                          <div className="flex items-center justify-between gap-2 text-green-600">
+                            <span>{t.summary.globalDiscountLine}</span>
+                            <span className="font-medium tabular-nums">
+                              {formatSignedRupiah(-member.globalDiscountShare)}
+                            </span>
+                          </div>
+                        )}
+                        {member.taxShare > 0 && (
+                          <div className="flex items-center justify-between gap-2 text-zinc-600">
+                            <span>{t.summary.taxLine}</span>
+                            <span className="font-medium tabular-nums">
+                              {formatSignedRupiah(member.taxShare)}
+                            </span>
+                          </div>
+                        )}
+                        {member.serviceFeeShare > 0 && (
+                          <div className="flex items-center justify-between gap-2 text-zinc-600">
+                            <span>{t.summary.serviceFeeLine}</span>
+                            <span className="font-medium tabular-nums">
+                              {formatSignedRupiah(member.serviceFeeShare)}
+                            </span>
+                          </div>
+                        )}
+                        {member.deliveryFeeShare > 0 && (
+                          <div className="flex items-center justify-between gap-2 text-zinc-600">
+                            <span>{t.summary.deliveryFeeLine}</span>
+                            <span className="font-medium tabular-nums">
+                              {formatSignedRupiah(member.deliveryFeeShare)}
+                            </span>
+                          </div>
+                        )}
+                        {member.customFeeShares.map(
+                          (custom) =>
+                            custom.amount > 0 && (
+                              <div
+                                key={custom.id}
+                                className="flex items-center justify-between gap-2 text-zinc-600"
+                              >
+                                <span>{custom.label.trim() || t.summary.customFeeFallback}</span>
+                                <span className="font-medium tabular-nums">
+                                  {formatSignedRupiah(custom.amount)}
+                                </span>
+                              </div>
+                            )
+                        )}
+                      </div>
+                    )}
+
+                    {member.isClampedToZero && (
+                      <p className="pt-1 text-[11px] font-medium text-amber-600">
+                        {t.summary.clampedZeroNote}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
+        </section>
+
+        {/* Receipt Component Totals Card (Itemized Mode) */}
+        {calculation.mode === 'itemized' && (
+          <section className="bg-white rounded-2xl p-4 border border-zinc-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-2">
+            <h2 className="text-[15px] font-semibold text-zinc-900">
+              {t.summary.receiptTotalsTitle}
+            </h2>
+            <div className="space-y-1.5 text-xs pt-1">
+              <div className="flex items-center justify-between text-zinc-600">
+                <span>{t.splitCalculator.itemsSubtotalLabel}</span>
+                <span className="font-medium text-zinc-800 tabular-nums">
+                  {formatRupiah(calculation.itemsSubtotal)}
+                </span>
+              </div>
+              {calculation.globalDiscountTotal > 0 && (
+                <div className="flex items-center justify-between text-green-600">
+                  <span>{t.summary.globalDiscountLine}</span>
+                  <span className="font-medium tabular-nums">
+                    {formatSignedRupiah(-calculation.globalDiscountTotal)}
+                  </span>
+                </div>
+              )}
+              {calculation.taxTotal > 0 && (
+                <div className="flex items-center justify-between text-zinc-600">
+                  <span>{t.summary.taxLine}</span>
+                  <span className="font-medium tabular-nums">
+                    {formatSignedRupiah(calculation.taxTotal)}
+                  </span>
+                </div>
+              )}
+              {calculation.serviceFeeTotal > 0 && (
+                <div className="flex items-center justify-between text-zinc-600">
+                  <span>{t.summary.serviceFeeLine}</span>
+                  <span className="font-medium tabular-nums">
+                    {formatSignedRupiah(calculation.serviceFeeTotal)}
+                  </span>
+                </div>
+              )}
+              {calculation.deliveryFeeTotal > 0 && (
+                <div className="flex items-center justify-between text-zinc-600">
+                  <span>{t.summary.deliveryFeeLine}</span>
+                  <span className="font-medium tabular-nums">
+                    {formatSignedRupiah(calculation.deliveryFeeTotal)}
+                  </span>
+                </div>
+              )}
+              {bill.components.customComponents
+                .filter((c) => c.enabled && c.amount > 0)
+                .map((c) => (
+                  <div key={c.id} className="flex items-center justify-between text-zinc-600">
+                    <span>{c.label.trim() || t.summary.customFeeFallback}</span>
+                    <span className="font-medium tabular-nums">
+                      {formatSignedRupiah(c.amount)}
+                    </span>
+                  </div>
+                ))}
+              <div className="pt-2.5 mt-2 border-t border-zinc-100 flex items-center justify-between text-sm font-bold text-zinc-900">
+                <span>{t.summary.grandTotalLabel}</span>
+                <span className="tabular-nums">{formatRupiah(calculation.grandTotal)}</span>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Dedicated Share & Export Bar */}
+        <ShareActionBar
+          isExporting={isExporting}
+          onShareWhatsapp={handleShareWhatsapp}
+          onCopyText={handleCopyText}
+          onSharePng={handleSharePng}
+          onDownloadPng={handleDownloadPng}
+        />
+      </main>
+
+      {/* Offscreen Export-Safe Receipt Card (400px fixed width for html-to-image) */}
+      <div
+        aria-hidden="true"
+        className="fixed -left-[9999px] top-0 pointer-events-none"
+      >
+        <SummaryReceiptCard ref={receiptRef} bill={bill} calculation={calculation} />
+      </div>
+
+      {/* Floating Bottom Action Dock */}
+      <FloatingActionDock
+        onBack={onEditBill}
+        backLabel={t.summary.editBillAria}
+        primaryLabel={t.summary.btnDoneNewBill}
+        primaryIcon={<RotateCcw className="size-4" strokeWidth={2} />}
+        onPrimaryClick={() => setResetDialogOpen(true)}
+        primaryVariant="dark"
+      />
+
+      {/* Scoped MUI Dialog for Instant localStorage Wipe Confirmation */}
+      <Dialog
+        open={resetDialogOpen}
+        onClose={() => setResetDialogOpen(false)}
+        aria-labelledby="reset-bill-dialog-title"
+      >
+        <div className="p-5 space-y-4">
+          <div className="flex items-start gap-3">
+            <div className="size-10 rounded-full bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
+              <RotateCcw className="size-5" strokeWidth={1.75} />
+            </div>
+            <div>
+              <h2
+                id="reset-bill-dialog-title"
+                className="text-base font-semibold text-zinc-900"
+              >
+                {t.summary.resetDialogTitle}
+              </h2>
+              <p className="text-xs text-zinc-500 leading-relaxed mt-1">
+                {t.summary.resetDialogDesc}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => setResetDialogOpen(false)}
+              className="min-h-[44px] px-4 rounded-xl bg-zinc-100 hover:bg-zinc-200/80 text-zinc-700 text-sm font-semibold transition-colors cursor-pointer"
+            >
+              {t.common.cancel}
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmReset}
+              className="min-h-[44px] px-4 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold transition-colors cursor-pointer"
+            >
+              {t.summary.resetDialogConfirm}
+            </button>
+          </div>
+        </div>
+      </Dialog>
+    </div>
+  );
+};

@@ -1,0 +1,209 @@
+import {
+  BillItem,
+  Member,
+  MemberBreakdown,
+  MemberCustomFeeShare,
+  MemberItemShare,
+  ReceiptComponents,
+  SplitCalculationResult,
+  SplitMode,
+} from '../../../shared/types/bill.types';
+import { getMemberInitials } from '../../../shared/utils/formatCurrency';
+
+export interface SplitCalculationInput {
+  mode: SplitMode;
+  referenceTotal: number;
+  members: Member[];
+  items: BillItem[];
+  components: ReceiptComponents;
+}
+
+const RECONCILE_EPSILON = 1e-6;
+
+function sanitizePositive(amount: number): number {
+  if (!Number.isFinite(amount) || amount <= 0) return 0;
+  return amount;
+}
+
+/**
+ * Pure, unrounded split calculation engine implementing PRD Section 5.
+ * All calculations operate in fixed nominal Indonesian Rupiah (Rp) preserving
+ * full IEEE-754 floating-point precision internally.
+ */
+export function calculateSplit(input: SplitCalculationInput): SplitCalculationResult {
+  const { mode, members, items, components } = input;
+  const safeReferenceTotal = sanitizePositive(input.referenceTotal);
+
+  if (mode === 'equal') {
+    const memberCount = members.length;
+    const perMemberTotal = memberCount > 0 ? safeReferenceTotal / memberCount : 0;
+    const equalWeight = memberCount > 0 ? 1 / memberCount : 0;
+
+    const memberBreakdowns: MemberBreakdown[] = members.map((member) => ({
+      memberId: member.id,
+      memberName: member.name,
+      initials: getMemberInitials(member.name),
+      itemShares: [],
+      itemSubtotal: perMemberTotal,
+      weight: equalWeight,
+      globalDiscountShare: 0,
+      taxShare: 0,
+      serviceFeeShare: 0,
+      deliveryFeeShare: 0,
+      customFeeShares: [],
+      additionalFeeShare: 0,
+      finalTotal: perMemberTotal,
+      isClampedToZero: false,
+    }));
+
+    return {
+      mode: 'equal',
+      itemsSubtotal: safeReferenceTotal,
+      globalDiscountTotal: 0,
+      taxTotal: 0,
+      serviceFeeTotal: 0,
+      deliveryFeeTotal: 0,
+      customFeesTotal: 0,
+      additionalTotal: 0,
+      netAdjustment: 0,
+      grandTotal: safeReferenceTotal,
+      referenceTotal: safeReferenceTotal,
+      reconciliationDiff: 0,
+      isReconciled: true,
+      memberBreakdowns,
+    };
+  }
+
+  // Mode B: Itemized Split (Proportional Nominal Distribution)
+  const validMemberIds = new Set(members.map((m) => m.id));
+  const itemSharesByMember = new Map<string, MemberItemShare[]>();
+  const subtotalByMember = new Map<string, number>();
+
+  for (const member of members) {
+    itemSharesByMember.set(member.id, []);
+    subtotalByMember.set(member.id, 0);
+  }
+
+  for (const item of items) {
+    const originalPrice = sanitizePositive(item.price);
+    const itemDiscount = sanitizePositive(item.discount);
+    const netPrice = Math.max(0, originalPrice - itemDiscount);
+
+    // Filter assigned members to active circle members & deduplicate
+    const assigned = Array.from(
+      new Set(item.assignedMemberIds.filter((id) => validMemberIds.has(id)))
+    );
+
+    if (assigned.length === 0) continue;
+
+    const shareAmount = netPrice / assigned.length;
+
+    for (const memberId of assigned) {
+      const shares = itemSharesByMember.get(memberId);
+      if (shares) {
+        shares.push({
+          itemId: item.id,
+          itemName: item.name,
+          originalPrice,
+          itemDiscount,
+          netPrice,
+          sharedCount: assigned.length,
+          shareAmount,
+        });
+      }
+      subtotalByMember.set(memberId, (subtotalByMember.get(memberId) ?? 0) + shareAmount);
+    }
+  }
+
+  let itemsSubtotal = 0;
+  for (const member of members) {
+    itemsSubtotal += subtotalByMember.get(member.id) ?? 0;
+  }
+
+  // Step 3: Receipt-level nominal components (OFF evaluates to 0)
+  const globalDiscountTotal = components.globalDiscount.enabled
+    ? sanitizePositive(components.globalDiscount.amount)
+    : 0;
+  const taxTotal = components.tax.enabled ? sanitizePositive(components.tax.amount) : 0;
+  const serviceFeeTotal = components.serviceFee.enabled
+    ? sanitizePositive(components.serviceFee.amount)
+    : 0;
+  const deliveryFeeTotal = components.deliveryFee.enabled
+    ? sanitizePositive(components.deliveryFee.amount)
+    : 0;
+
+  const activeCustomComponents = components.customComponents
+    .filter((c) => c.enabled)
+    .map((c) => ({
+      id: c.id,
+      label: c.label,
+      amount: sanitizePositive(c.amount),
+    }));
+
+  const customFeesTotal = activeCustomComponents.reduce((sum, c) => sum + c.amount, 0);
+  const additionalTotal = deliveryFeeTotal + customFeesTotal;
+  const netAdjustment = taxTotal + serviceFeeTotal + additionalTotal - globalDiscountTotal;
+  const grandTotal = Math.max(0, itemsSubtotal + netAdjustment);
+
+  // Step 2 & Step 4: Member proportional weight and breakdown
+  const memberBreakdowns: MemberBreakdown[] = members.map((member) => {
+    const itemSubtotal = subtotalByMember.get(member.id) ?? 0;
+    const weight = itemsSubtotal > 0 ? itemSubtotal / itemsSubtotal : 0;
+
+    const globalDiscountShare = weight * globalDiscountTotal;
+    const taxShare = weight * taxTotal;
+    const serviceFeeShare = weight * serviceFeeTotal;
+    const deliveryFeeShare = weight * deliveryFeeTotal;
+
+    const customFeeShares: MemberCustomFeeShare[] = activeCustomComponents.map((comp) => ({
+      id: comp.id,
+      label: comp.label,
+      amount: weight * comp.amount,
+    }));
+
+    const customShareSum = customFeeShares.reduce((sum, c) => sum + c.amount, 0);
+    const additionalFeeShare = deliveryFeeShare + customShareSum;
+
+    const rawFinalTotal =
+      itemSubtotal - globalDiscountShare + taxShare + serviceFeeShare + additionalFeeShare;
+    const isClampedToZero = rawFinalTotal < 0;
+    const finalTotal = Math.max(0, rawFinalTotal);
+
+    return {
+      memberId: member.id,
+      memberName: member.name,
+      initials: getMemberInitials(member.name),
+      itemShares: itemSharesByMember.get(member.id) ?? [],
+      itemSubtotal,
+      weight,
+      globalDiscountShare,
+      taxShare,
+      serviceFeeShare,
+      deliveryFeeShare,
+      customFeeShares,
+      additionalFeeShare,
+      finalTotal,
+      isClampedToZero,
+    };
+  });
+
+  const reconciliationDiff = grandTotal - safeReferenceTotal;
+  const isReconciled = Math.abs(reconciliationDiff) < RECONCILE_EPSILON;
+
+  return {
+    mode: 'itemized',
+    itemsSubtotal,
+    globalDiscountTotal,
+    taxTotal,
+    serviceFeeTotal,
+    deliveryFeeTotal,
+    customFeesTotal,
+    additionalTotal,
+    netAdjustment,
+    grandTotal,
+    referenceTotal: safeReferenceTotal,
+    reconciliationDiff,
+    isReconciled,
+    memberBreakdowns,
+  };
+}
