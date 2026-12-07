@@ -15,8 +15,8 @@ interface WizardHeaderProps {
 
 /**
  * Static solid flat fintech rounded-bottom header for Wizard Steps 1-3.
- * Stays fixed above the animated lower content container so only the body cards slide.
- * Zero motion/animations, zero gradients, zero emojis per DESIGN.md & user spec.
+ * Responsive across 360px+ mobile viewports with zero text truncation.
+ * Zero motion/animations, zero gradients, zero emojis.
  */
 export const WizardHeader: React.FC<WizardHeaderProps> = ({
   currentStep,
@@ -47,8 +47,8 @@ export const WizardHeader: React.FC<WizardHeaderProps> = ({
     <div className="bg-orange-600 text-white rounded-b-[24px] px-4 pt-2.5 pb-4 shrink-0">
       <Navbar variant="onBrand" />
 
-      {/* Linear step pills with dotted-arrow connectors */}
-      <nav aria-label="Progress" className="mt-2.5 flex items-center gap-1">
+      {/* Linear step pills with dotted-arrow connectors (no truncation on mobile) */}
+      <nav aria-label="Progress" className="mt-2.5 flex items-center gap-0.5 sm:gap-1">
         {steps.map(({ step, label }, index) => {
           const isActive = step === currentStep;
           const isCompleted = step < currentStep;
@@ -61,7 +61,7 @@ export const WizardHeader: React.FC<WizardHeaderProps> = ({
                 disabled={!isClickable}
                 onClick={() => handleStepClick(step)}
                 aria-current={isActive ? 'step' : undefined}
-                className={`flex-1 min-w-0 min-h-[40px] px-2 rounded-2xl flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors duration-150 ${
+                className={`flex-1 min-w-0 min-h-[38px] px-1.5 sm:px-2.5 rounded-2xl flex items-center justify-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors duration-150 ${
                   isActive
                     ? 'bg-white text-orange-700'
                     : isCompleted
@@ -72,7 +72,7 @@ export const WizardHeader: React.FC<WizardHeaderProps> = ({
                 }`}
               >
                 <span
-                  className={`size-5 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 ${
+                  className={`size-4 sm:size-5 rounded-full text-[10px] sm:text-[11px] font-bold flex items-center justify-center shrink-0 ${
                     isActive
                       ? 'bg-orange-100 text-orange-700'
                       : isCompleted
@@ -80,9 +80,9 @@ export const WizardHeader: React.FC<WizardHeaderProps> = ({
                         : 'bg-white/15 text-orange-100'
                   }`}
                 >
-                  {isCompleted ? <Check className="size-3" strokeWidth={2.5} /> : step}
+                  {isCompleted ? <Check className="size-2.5 sm:size-3" strokeWidth={2.5} /> : step}
                 </span>
-                <span className="truncate">{label}</span>
+                <span>{label}</span>
               </button>
 
               {index < steps.length - 1 && (
@@ -92,8 +92,8 @@ export const WizardHeader: React.FC<WizardHeaderProps> = ({
                     step < currentStep ? 'text-white' : 'text-orange-200/75'
                   }`}
                 >
-                  <span className="w-2.5 border-b-2 border-dotted border-current" />
-                  <ChevronRight className="size-3.5 -ml-1" strokeWidth={2.5} />
+                  <span className="w-1.5 sm:w-2.5 border-b-2 border-dotted border-current" />
+                  <ChevronRight className="size-3 sm:size-3.5 -ml-1" strokeWidth={2.5} />
                 </span>
               )}
             </React.Fragment>
@@ -101,28 +101,26 @@ export const WizardHeader: React.FC<WizardHeaderProps> = ({
         })}
       </nav>
 
-      {/* Static compact title block (fixed height across steps) */}
-      <div className="mt-3 flex items-end justify-between gap-3">
-        <div className="min-w-0 flex-1">
+      {/* Static full-width title block (never truncates on mobile) */}
+      <div className="mt-3 space-y-0.5">
+        <div className="flex items-center justify-between gap-2">
           <p className="text-[10px] font-semibold uppercase tracking-wide text-orange-100">
             {t.steps.stepOf(currentStep, 3)}
           </p>
-          <h1 className="mt-0.5 text-2xl font-bold tracking-tight text-white leading-tight truncate">
-            {title}
-          </h1>
-          <p className="mt-0.5 text-xs text-orange-100 truncate">{subtitle}</p>
+          {compactTotal && (
+            <div className="px-2.5 py-0.5 rounded-full bg-white/15 inline-flex items-center gap-1.5 shrink-0">
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-orange-100">
+                {t.splitCalculator.computedTotalLabel}
+              </span>
+              <span className="text-xs font-bold tabular-nums text-white">{compactTotal}</span>
+            </div>
+          )}
         </div>
 
-        {compactTotal && (
-          <div className="px-2.5 py-1.5 rounded-xl bg-white/15 text-right shrink-0">
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-orange-100 block leading-none">
-              {t.splitCalculator.computedTotalLabel}
-            </span>
-            <span className="text-sm font-bold tabular-nums text-white leading-tight">
-              {compactTotal}
-            </span>
-          </div>
-        )}
+        <h1 className="text-[22px] sm:text-2xl font-bold tracking-tight text-white leading-snug">
+          {title}
+        </h1>
+        <p className="text-xs text-orange-100 leading-relaxed">{subtitle}</p>
       </div>
     </div>
   );

@@ -47,6 +47,7 @@ export interface CustomComponent {
 }
 
 export interface ReceiptComponents {
+  extraComponentsEnabled?: boolean;
   tax: ToggleableFee;
   serviceFee: ToggleableFee;
   globalDiscount: ToggleableFee;
@@ -118,6 +119,7 @@ export interface SplitCalculationResult {
 }
 
 export const DEFAULT_RECEIPT_COMPONENTS: ReceiptComponents = {
+  extraComponentsEnabled: false,
   tax: { enabled: false, amount: 0 },
   serviceFee: { enabled: false, amount: 0 },
   globalDiscount: { enabled: false, amount: 0 },
@@ -136,6 +138,7 @@ export function createInitialBillState(): BillState {
     splitMode: 'equal',
     items: [],
     components: {
+      extraComponentsEnabled: false,
       tax: { enabled: false, amount: 0 },
       serviceFee: { enabled: false, amount: 0 },
       globalDiscount: { enabled: false, amount: 0 },

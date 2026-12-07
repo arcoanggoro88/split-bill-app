@@ -191,4 +191,35 @@ describe('calculateSplit — PRD Section 5 & 6 Verification', () => {
     // Budi = 25% weight -> 25,000 + 2,500 delivery + 1,500 packaging = 29,000
     expect(result.memberBreakdowns[1].finalTotal).toBeCloseTo(29_000, 10);
   });
+
+  it('ignores all extra components when master extraComponentsEnabled is false', () => {
+    const members = makeMembers(['Andi', 'Budi']);
+    const [andi, budi] = members;
+
+    const result = calculateSplit({
+      mode: 'itemized',
+      referenceTotal: 100_000,
+      members,
+      items: [
+        { id: '1', name: 'Ramen A', price: 60_000, discount: 0, assignedMemberIds: [andi.id] },
+        { id: '2', name: 'Ramen B', price: 40_000, discount: 0, assignedMemberIds: [budi.id] },
+      ],
+      components: {
+        extraComponentsEnabled: false,
+        tax: { enabled: true, amount: 10_000 },
+        serviceFee: { enabled: true, amount: 5_000 },
+        globalDiscount: { enabled: true, amount: 15_000 },
+        deliveryFee: { enabled: true, amount: 8_000 },
+        customComponents: [{ id: 'c1', label: 'Packaging', enabled: true, amount: 4_000 }],
+      },
+    });
+
+    expect(result.taxTotal).toBe(0);
+    expect(result.serviceFeeTotal).toBe(0);
+    expect(result.globalDiscountTotal).toBe(0);
+    expect(result.deliveryFeeTotal).toBe(0);
+    expect(result.customFeesTotal).toBe(0);
+    expect(result.grandTotal).toBe(100_000);
+    expect(result.isReconciled).toBe(true);
+  });
 });

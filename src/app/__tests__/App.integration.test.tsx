@@ -55,9 +55,15 @@ describe('Splitz Full Wizard Integration & Persistence', () => {
     }
 
     expect(screen.getByText('Ready to split across 3 people')).toBeInTheDocument();
+    expect(screen.queryByText('3/2+')).not.toBeInTheDocument();
+    expect(screen.queryByText('3/2+')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Configure Split/i }));
 
-    // Step 3: Equal Split preview (Rp 33.333,33 each)
+    // Step 3: Equal Split preview starts collapsed, expand to inspect exact shares (Rp 33.333,33 each)
+    const equalPreviewToggle = screen.getByRole('button', { name: /Live Per-Member Preview/i });
+    expect(equalPreviewToggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(equalPreviewToggle);
+    expect(equalPreviewToggle).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getAllByText('Rp 33.333,33').length).toBeGreaterThanOrEqual(3);
     fireEvent.click(screen.getByRole('button', { name: /Confirm & View Summary/i }));
 
@@ -148,6 +154,12 @@ describe('Splitz Full Wizard Integration & Persistence', () => {
     fireEvent.change(screen.getAllByLabelText('Item Price')[2], { target: { value: '30000' } });
     fireEvent.click(screen.getAllByRole('button', { name: /Budi/i })[2]);
 
+    // Additional Components starts collapsed & disabled (master switch unchecked)
+    const extraComponentsSwitch = screen.getByRole('switch', { name: 'Additional Components' });
+    expect(extraComponentsSwitch).not.toBeChecked();
+    fireEvent.click(extraComponentsSwitch);
+    expect(extraComponentsSwitch).toBeChecked();
+
     // Toggle MUI switches ON and enter fixed nominal Rupiah amounts
     fireEvent.click(screen.getByRole('switch', { name: 'Tax' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Tax' }), { target: { value: '18000' } });
@@ -170,6 +182,16 @@ describe('Splitz Full Wizard Integration & Persistence', () => {
     // Live reconciliation should match Rp 198.000 exactly
     expect(screen.getByText('Matches receipt total')).toBeInTheDocument();
     expect(screen.getAllByText('Rp 198.000').length).toBeGreaterThanOrEqual(1);
+
+    // Expand Live Per-Member Preview to verify detailed per-person breakdown
+    const itemizedPreviewToggle = screen.getByRole('button', {
+      name: /Live Per-Member Preview/i,
+    });
+    expect(itemizedPreviewToggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(itemizedPreviewToggle);
+    expect(itemizedPreviewToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getAllByText('-Rp 7.000').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('+Rp 3.500').length).toBeGreaterThanOrEqual(2);
 
     // Confirm -> Step 4 Summary
     fireEvent.click(screen.getByRole('button', { name: /Confirm & View Summary/i }));

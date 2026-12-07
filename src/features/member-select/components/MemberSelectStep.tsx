@@ -111,7 +111,7 @@ export const MemberSelectStep: React.FC<MemberSelectStepProps> = ({
       <main className="flex-1 px-4 pt-3.5 pb-24 space-y-3">
         {/* Readiness Status Strip */}
         <div
-          className={`rounded-2xl px-3.5 py-2.5 border flex items-center justify-between gap-3 ${
+          className={`rounded-2xl px-3.5 py-2.5 border flex items-center gap-2 ${
             hasEnoughMembers
               ? 'bg-white border-zinc-200/80'
               : continueError
@@ -119,33 +119,28 @@ export const MemberSelectStep: React.FC<MemberSelectStepProps> = ({
                 : 'bg-white border-zinc-200/80'
           }`}
         >
-          <div className="flex items-center gap-2 min-w-0">
-            {hasEnoughMembers ? (
-              <CheckCircle2 className="size-4 text-green-600 shrink-0" strokeWidth={2} />
-            ) : (
-              <AlertCircle
-                className={`size-4 shrink-0 ${continueError ? 'text-red-600' : 'text-amber-600'}`}
-                strokeWidth={2}
-              />
-            )}
-            <span
-              className={`text-xs font-medium ${
-                hasEnoughMembers
-                  ? 'text-zinc-700'
-                  : continueError
-                    ? 'text-red-700'
-                    : 'text-zinc-700'
-              }`}
-            >
-              {hasEnoughMembers
-                ? t.memberSelect.readyToSplit(bill.members.length)
+          {hasEnoughMembers ? (
+            <CheckCircle2 className="size-4 text-green-600 shrink-0" strokeWidth={2} />
+          ) : (
+            <AlertCircle
+              className={`size-4 shrink-0 ${continueError ? 'text-red-600' : 'text-amber-600'}`}
+              strokeWidth={2}
+            />
+          )}
+          <span
+            className={`text-xs font-medium ${
+              hasEnoughMembers
+                ? 'text-zinc-700'
                 : continueError
-                  ? t.memberSelect.errorMinMembers
-                  : t.memberSelect.minMembersWarning}
-            </span>
-          </div>
-          <span className="text-xs font-semibold tabular-nums text-zinc-500 shrink-0">
-            {bill.members.length}/2+
+                  ? 'text-red-700'
+                  : 'text-zinc-700'
+            }`}
+          >
+            {hasEnoughMembers
+              ? t.memberSelect.readyToSplit(bill.members.length)
+              : continueError
+                ? t.memberSelect.errorMinMembers
+                : t.memberSelect.minMembersWarning}
           </span>
         </div>
 

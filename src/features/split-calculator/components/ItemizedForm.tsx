@@ -1,4 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
+import Accordion from '@mui/material/Accordion';
+import AccordionDetails from '@mui/material/AccordionDetails';
+import AccordionSummary from '@mui/material/AccordionSummary';
 import Chip from '@mui/material/Chip';
 import IconButton from '@mui/material/IconButton';
 import Switch from '@mui/material/Switch';
@@ -7,6 +10,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
   Check,
+  ChevronDown,
   ConciergeBell,
   Landmark,
   Plus,
@@ -30,6 +34,7 @@ import {
 import {
   formatRupiah,
   formatSharePercent,
+  formatSignedRupiah,
   getMemberInitials,
 } from '../../../shared/utils/formatCurrency';
 import { ComponentCard } from './ComponentCard';
@@ -58,6 +63,16 @@ export const ItemizedForm: React.FC<ItemizedFormProps> = ({
   onUpdateComponents,
 }) => {
   const { t } = useLanguage();
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+
+  const hasAnySubEnabled =
+    components.tax.enabled ||
+    components.serviceFee.enabled ||
+    components.globalDiscount.enabled ||
+    components.deliveryFee.enabled ||
+    components.customComponents.some((c) => c.enabled);
+
+  const isExtraOpen = components.extraComponentsEnabled ?? hasAnySubEnabled;
 
   const toggleMemberAssignment = (item: BillItem, memberId: string) => {
     const exists = item.assignedMemberIds.includes(memberId);
@@ -346,298 +361,436 @@ export const ItemizedForm: React.FC<ItemizedFormProps> = ({
         </button>
       </section>
 
-      {/* Switchable Receipt Components Section (Fixed Nominal Rp Only) */}
-      <section className="space-y-3">
-        <div className="px-1">
-          <h2 className="text-lg font-bold tracking-tight text-zinc-900">
-            {t.splitCalculator.receiptComponentsTitle}
-          </h2>
-          <p className="text-xs text-zinc-500 leading-relaxed mt-0.5">
-            {t.splitCalculator.receiptComponentsHint}
-          </p>
-        </div>
-
-        <div className="space-y-3">
-          {/* Tax */}
-          <ComponentCard
-            icon={<Landmark className="size-5" strokeWidth={1.75} />}
-            title={t.splitCalculator.taxTitle}
-            description={t.splitCalculator.taxDesc}
-            enabled={components.tax.enabled}
-            amount={components.tax.amount}
-            inputId="component-tax-input"
-            onToggle={(enabled) =>
-              onUpdateComponents((prev) => ({
-                ...prev,
-                tax: { ...prev.tax, enabled },
-              }))
-            }
-            onAmountChange={(amount) =>
-              onUpdateComponents((prev) => ({
-                ...prev,
-                tax: { ...prev.tax, amount },
-              }))
-            }
-          />
-
-          {/* Service Fee */}
-          <ComponentCard
-            icon={<ConciergeBell className="size-5" strokeWidth={1.75} />}
-            title={t.splitCalculator.serviceTitle}
-            description={t.splitCalculator.serviceDesc}
-            enabled={components.serviceFee.enabled}
-            amount={components.serviceFee.amount}
-            inputId="component-service-input"
-            onToggle={(enabled) =>
-              onUpdateComponents((prev) => ({
-                ...prev,
-                serviceFee: { ...prev.serviceFee, enabled },
-              }))
-            }
-            onAmountChange={(amount) =>
-              onUpdateComponents((prev) => ({
-                ...prev,
-                serviceFee: { ...prev.serviceFee, amount },
-              }))
-            }
-          />
-
-          {/* Global Discount */}
-          <ComponentCard
-            icon={<Tag className="size-5" strokeWidth={1.75} />}
-            title={t.splitCalculator.globalDiscountTitle}
-            description={t.splitCalculator.globalDiscountDesc}
-            enabled={components.globalDiscount.enabled}
-            amount={components.globalDiscount.amount}
-            inputId="component-discount-input"
-            onToggle={(enabled) =>
-              onUpdateComponents((prev) => ({
-                ...prev,
-                globalDiscount: { ...prev.globalDiscount, enabled },
-              }))
-            }
-            onAmountChange={(amount) =>
-              onUpdateComponents((prev) => ({
-                ...prev,
-                globalDiscount: { ...prev.globalDiscount, amount },
-              }))
-            }
-          />
-
-          {/* Additional Components: Delivery Fee + Custom Components */}
-          <div className="bg-white rounded-2xl p-5 border border-zinc-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-            <div className="flex items-start gap-3">
-              <div className="size-10 rounded-full bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
-                <PlusCircle className="size-5" strokeWidth={1.75} />
+      {/* Collapsible Master Komponen Tambahan Accordion (Disabled when collapsed, Active when expanded) */}
+      <Accordion
+        expanded={isExtraOpen}
+        onChange={(_, expanded) =>
+          onUpdateComponents((prev) => ({
+            ...prev,
+            extraComponentsEnabled: expanded,
+          }))
+        }
+      >
+        <AccordionSummary
+          expandIcon={<ChevronDown className="size-4 text-zinc-500" strokeWidth={2} />}
+          aria-controls="extra-components-panel"
+          id="extra-components-header"
+        >
+          <div className="flex items-center justify-between gap-2.5 w-full pr-1.5 min-w-0">
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              <div
+                className={`size-9 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                  isExtraOpen
+                    ? 'bg-orange-50 text-orange-600'
+                    : 'bg-zinc-100 text-zinc-500'
+                }`}
+              >
+                <PlusCircle className="size-4.5" strokeWidth={1.75} />
               </div>
               <div className="min-w-0 flex-1">
-                <h3 className="text-[15px] font-semibold text-zinc-900">
-                  {t.splitCalculator.additionalTitle}
-                </h3>
-                <p className="text-xs text-zinc-500 leading-relaxed mt-0.5">
-                  {t.splitCalculator.additionalDesc}
+                <h2 className="text-base font-semibold text-zinc-900 truncate">
+                  {t.splitCalculator.receiptComponentsTitle}
+                </h2>
+                <p className="text-xs text-zinc-500 truncate mt-0.5">
+                  {isExtraOpen
+                    ? t.splitCalculator.extraComponentsEnabledHint
+                    : t.splitCalculator.extraComponentsDisabledHint}
                 </p>
               </div>
             </div>
 
-            {/* Delivery Fee Row */}
-            <div className="mt-3 pt-3 border-t border-zinc-100 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <Truck className="size-4 text-orange-500 shrink-0" strokeWidth={1.75} />
-                  <span className="text-sm font-medium text-zinc-800 truncate">
-                    {t.splitCalculator.deliveryFeeLabel}
-                  </span>
+            <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+              <Switch
+                checked={isExtraOpen}
+                onChange={(_, checked) =>
+                  onUpdateComponents((prev) => ({
+                    ...prev,
+                    extraComponentsEnabled: checked,
+                  }))
+                }
+                slotProps={{
+                  input: { 'aria-label': t.splitCalculator.receiptComponentsTitle },
+                }}
+              />
+            </div>
+          </div>
+        </AccordionSummary>
+
+        <AccordionDetails
+          id="extra-components-panel"
+          sx={{ backgroundColor: '#FAF8F6' }}
+        >
+          <div className="space-y-3">
+            {/* Tax */}
+            <ComponentCard
+              icon={<Landmark className="size-5" strokeWidth={1.75} />}
+              title={t.splitCalculator.taxTitle}
+              description={t.splitCalculator.taxDesc}
+              enabled={components.tax.enabled}
+              amount={components.tax.amount}
+              inputId="component-tax-input"
+              onToggle={(enabled) =>
+                onUpdateComponents((prev) => ({
+                  ...prev,
+                  tax: { ...prev.tax, enabled },
+                }))
+              }
+              onAmountChange={(amount) =>
+                onUpdateComponents((prev) => ({
+                  ...prev,
+                  tax: { ...prev.tax, amount },
+                }))
+              }
+            />
+
+            {/* Service Fee */}
+            <ComponentCard
+              icon={<ConciergeBell className="size-5" strokeWidth={1.75} />}
+              title={t.splitCalculator.serviceTitle}
+              description={t.splitCalculator.serviceDesc}
+              enabled={components.serviceFee.enabled}
+              amount={components.serviceFee.amount}
+              inputId="component-service-input"
+              onToggle={(enabled) =>
+                onUpdateComponents((prev) => ({
+                  ...prev,
+                  serviceFee: { ...prev.serviceFee, enabled },
+                }))
+              }
+              onAmountChange={(amount) =>
+                onUpdateComponents((prev) => ({
+                  ...prev,
+                  serviceFee: { ...prev.serviceFee, amount },
+                }))
+              }
+            />
+
+            {/* Global Discount */}
+            <ComponentCard
+              icon={<Tag className="size-5" strokeWidth={1.75} />}
+              title={t.splitCalculator.globalDiscountTitle}
+              description={t.splitCalculator.globalDiscountDesc}
+              enabled={components.globalDiscount.enabled}
+              amount={components.globalDiscount.amount}
+              inputId="component-discount-input"
+              onToggle={(enabled) =>
+                onUpdateComponents((prev) => ({
+                  ...prev,
+                  globalDiscount: { ...prev.globalDiscount, enabled },
+                }))
+              }
+              onAmountChange={(amount) =>
+                onUpdateComponents((prev) => ({
+                  ...prev,
+                  globalDiscount: { ...prev.globalDiscount, amount },
+                }))
+              }
+            />
+
+            {/* Delivery Fee */}
+            <ComponentCard
+              icon={<Truck className="size-5" strokeWidth={1.75} />}
+              title={t.splitCalculator.deliveryFeeLabel}
+              description={t.splitCalculator.deliveryFeeDesc}
+              enabled={components.deliveryFee.enabled}
+              amount={components.deliveryFee.amount}
+              inputId="component-delivery-input"
+              onToggle={(enabled) =>
+                onUpdateComponents((prev) => ({
+                  ...prev,
+                  deliveryFee: { ...prev.deliveryFee, enabled },
+                }))
+              }
+              onAmountChange={(amount) =>
+                onUpdateComponents((prev) => ({
+                  ...prev,
+                  deliveryFee: { ...prev.deliveryFee, amount },
+                }))
+              }
+            />
+
+            {/* Other Fees */}
+            <div className="bg-white rounded-2xl p-5 border border-zinc-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+              <div className="flex items-start gap-3">
+                <div className="size-10 rounded-full bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
+                  <PlusCircle className="size-5" strokeWidth={1.75} />
                 </div>
-                <div className="min-w-[44px] min-h-[44px] flex items-center justify-end shrink-0">
-                  <Switch
-                    checked={components.deliveryFee.enabled}
-                    onChange={(_, enabled) =>
-                      onUpdateComponents((prev) => ({
-                        ...prev,
-                        deliveryFee: { ...prev.deliveryFee, enabled },
-                      }))
-                    }
-                    slotProps={{
-                      input: { 'aria-label': t.splitCalculator.deliveryFeeLabel },
-                    }}
-                  />
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-[15px] font-semibold text-zinc-900">
+                    {t.splitCalculator.additionalTitle}
+                  </h3>
+                  <p className="text-xs text-zinc-500 leading-relaxed mt-0.5">
+                    {t.splitCalculator.additionalDesc}
+                  </p>
                 </div>
               </div>
 
+              {/* Custom Components List */}
               <AnimatePresence initial={false}>
-                {components.deliveryFee.enabled && (
+                {components.customComponents.map((comp) => (
                   <motion.div
-                    key="delivery-fee-input"
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: 'auto', opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                    key={comp.id}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                     className="overflow-hidden"
                   >
-                    <div className="p-1">
-                      <NominalInput
-                        id="component-delivery-input"
-                        value={components.deliveryFee.amount}
-                        onChange={(amount) =>
-                          onUpdateComponents((prev) => ({
-                            ...prev,
-                            deliveryFee: { ...prev.deliveryFee, amount },
-                          }))
-                        }
-                        ariaLabel={t.splitCalculator.deliveryFeeLabel}
-                        compact
-                      />
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-
-            {/* Custom Components List */}
-            <AnimatePresence initial={false}>
-              {components.customComponents.map((comp) => (
-                <motion.div
-                  key={comp.id}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, height: 0 }}
-                  transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                  className="overflow-hidden"
-                >
-                  <div className="mt-3 pt-3 px-0.5 pb-1 border-t border-zinc-100 space-y-2.5">
-                    <div className="flex items-center gap-2">
-                      <TextField
-                        fullWidth
-                        size="small"
-                        value={comp.label}
-                        onChange={(e) =>
-                          handleUpdateCustomComponent(comp.id, { label: e.target.value })
-                        }
-                        placeholder={t.splitCalculator.customComponentPlaceholder}
-                        slotProps={{
-                          htmlInput: {
-                            maxLength: 50,
-                            'aria-label': t.splitCalculator.customComponentPlaceholder,
-                          },
-                        }}
-                      />
-                      <div className="min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0">
-                        <Switch
-                          checked={comp.enabled}
-                          onChange={(_, enabled) =>
-                            handleUpdateCustomComponent(comp.id, { enabled })
+                    <div className="mt-3 pt-3 px-0.5 pb-1 border-t border-zinc-100 space-y-2.5">
+                      <div className="flex items-center gap-2">
+                        <TextField
+                          fullWidth
+                          size="small"
+                          value={comp.label}
+                          onChange={(e) =>
+                            handleUpdateCustomComponent(comp.id, { label: e.target.value })
                           }
+                          placeholder={t.splitCalculator.customComponentPlaceholder}
                           slotProps={{
-                            input: {
-                              'aria-label': comp.label || t.splitCalculator.customComponentPlaceholder,
+                            htmlInput: {
+                              maxLength: 50,
+                              'aria-label': t.splitCalculator.customComponentPlaceholder,
                             },
                           }}
                         />
-                      </div>
-                      <IconButton
-                        onClick={() => handleRemoveCustomComponent(comp.id)}
-                        aria-label={t.common.delete}
-                        sx={{
-                          width: 40,
-                          height: 40,
-                          flexShrink: 0,
-                          borderRadius: '12px',
-                          color: '#A1A1AA',
-                          '&:hover': { color: '#DC2626', backgroundColor: '#FEF2F2' },
-                        }}
-                      >
-                        <X className="size-4" strokeWidth={2} />
-                      </IconButton>
-                    </div>
-
-                    <AnimatePresence initial={false}>
-                      {comp.enabled && (
-                        <motion.div
-                          key={`custom-input-${comp.id}`}
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: 'auto', opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                          className="overflow-hidden"
+                        <div className="min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0">
+                          <Switch
+                            checked={comp.enabled}
+                            onChange={(_, enabled) =>
+                              handleUpdateCustomComponent(comp.id, { enabled })
+                            }
+                            slotProps={{
+                              input: {
+                                'aria-label': comp.label || t.splitCalculator.customComponentPlaceholder,
+                              },
+                            }}
+                          />
+                        </div>
+                        <IconButton
+                          onClick={() => handleRemoveCustomComponent(comp.id)}
+                          aria-label={t.common.delete}
+                          sx={{
+                            width: 40,
+                            height: 40,
+                            flexShrink: 0,
+                            borderRadius: '12px',
+                            color: '#A1A1AA',
+                            '&:hover': { color: '#DC2626', backgroundColor: '#FEF2F2' },
+                          }}
                         >
-                          <div className="p-1">
-                            <NominalInput
-                              id={`component-custom-${comp.id}`}
-                              value={comp.amount}
-                              onChange={(amount) => handleUpdateCustomComponent(comp.id, { amount })}
-                              ariaLabel={comp.label || t.splitCalculator.customComponentPlaceholder}
-                              compact
-                            />
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                </motion.div>
-              ))}
-            </AnimatePresence>
+                          <X className="size-4" strokeWidth={2} />
+                        </IconButton>
+                      </div>
 
-            {/* Dashed Add Custom Component Button */}
-            <button
-              type="button"
-              onClick={handleAddCustomComponent}
-              className="w-full min-h-[44px] py-2.5 mt-3 rounded-xl border border-dashed border-orange-300 bg-orange-50/40 text-orange-600 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-orange-50 transition-colors cursor-pointer"
-            >
-              <Plus className="size-4" strokeWidth={2.25} />
-              <span>{t.splitCalculator.addCustomButton}</span>
-            </button>
+                      <AnimatePresence initial={false}>
+                        {comp.enabled && (
+                          <motion.div
+                            key={`custom-input-${comp.id}`}
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: 'auto', opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                            className="overflow-hidden"
+                          >
+                            <div className="p-1">
+                              <NominalInput
+                                id={`component-custom-${comp.id}`}
+                                value={comp.amount}
+                                onChange={(amount) =>
+                                  handleUpdateCustomComponent(comp.id, { amount })
+                                }
+                                ariaLabel={
+                                  comp.label || t.splitCalculator.customComponentPlaceholder
+                                }
+                                compact
+                              />
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+
+              {/* Dashed Add Custom Component Button */}
+              <button
+                type="button"
+                onClick={handleAddCustomComponent}
+                className="w-full min-h-[44px] py-2.5 mt-3 rounded-xl border border-dashed border-orange-300 bg-orange-50/40 text-orange-600 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-orange-50 transition-colors cursor-pointer"
+              >
+                <Plus className="size-4" strokeWidth={2.25} />
+                <span>{t.splitCalculator.addCustomButton}</span>
+              </button>
+            </div>
           </div>
-        </div>
-      </section>
+        </AccordionDetails>
+      </Accordion>
 
-      {/* Live Per-Member Preview */}
-      <section className="space-y-2.5">
-        <div className="flex items-center justify-between px-1">
-          <h2 className="text-lg font-bold tracking-tight text-zinc-900">
-            {t.splitCalculator.livePreviewTitle}
-          </h2>
-          <span className="text-xs font-semibold text-zinc-500 tabular-nums">
-            {formatRupiah(calculation.grandTotal)}
-          </span>
-        </div>
-
-        <ul className="space-y-2.5">
-          {calculation.memberBreakdowns.map((member) => (
-            <li
-              key={member.memberId}
-              className="bg-white rounded-2xl p-3.5 border border-zinc-200/80 flex items-center gap-3"
-            >
-              <div className="size-10 rounded-full bg-orange-50 border border-orange-100 text-orange-700 text-xs font-bold flex items-center justify-center shrink-0 select-none">
-                {member.initials}
+      {/* Collapsible Live Per-Member Preview with Full Details */}
+      <Accordion
+        expanded={isPreviewOpen}
+        onChange={(_, expanded) => setIsPreviewOpen(expanded)}
+      >
+        <AccordionSummary
+          expandIcon={<ChevronDown className="size-4 text-zinc-500" strokeWidth={2} />}
+          aria-controls="itemized-preview-panel"
+          id="itemized-preview-header"
+        >
+          <div className="flex items-center justify-between gap-2.5 w-full pr-1.5 min-w-0">
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              <div className="size-9 rounded-full bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
+                <Users className="size-4.5" strokeWidth={1.75} />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-semibold text-zinc-900 truncate">
-                  {member.memberName}
-                </p>
-                <p className="text-xs text-zinc-500">
-                  {member.itemShares.length > 0
-                    ? t.summary.itemizedMeta(
-                        member.itemShares.length,
-                        formatSharePercent(member.weight)
-                      )
-                    : t.summary.noAssignedItems}
+                <h2 className="text-base font-semibold text-zinc-900 truncate">
+                  {t.splitCalculator.livePreviewTitle}
+                </h2>
+                <p className="text-xs text-zinc-500 truncate mt-0.5">
+                  {t.splitCalculator.previewCollapsedHint}
                 </p>
               </div>
-              <div className="text-right shrink-0">
-                <p className="text-[15px] font-bold text-zinc-900 tabular-nums">
-                  {formatRupiah(member.finalTotal)}
-                </p>
-                {member.globalDiscountShare > 0 && (
-                  <p className="text-[11px] font-medium text-green-600 tabular-nums">
-                    -{formatRupiah(member.globalDiscountShare)}
-                  </p>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
+            </div>
+            <span className="text-sm font-bold text-zinc-900 tabular-nums shrink-0">
+              {formatRupiah(calculation.grandTotal)}
+            </span>
+          </div>
+        </AccordionSummary>
+
+        <AccordionDetails
+          id="itemized-preview-panel"
+          sx={{ backgroundColor: '#FAF8F6' }}
+        >
+          <ul className="space-y-2.5">
+            {calculation.memberBreakdowns.map((member) => (
+              <li
+                key={member.memberId}
+                className="bg-white rounded-2xl p-3.5 border border-zinc-200/80"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="size-9 rounded-full bg-orange-50 border border-orange-100 text-orange-700 text-xs font-bold flex items-center justify-center shrink-0 select-none">
+                    {member.initials}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[15px] font-semibold text-zinc-900 truncate">
+                      {member.memberName}
+                    </p>
+                    <p className="text-xs text-zinc-500">
+                      {member.itemShares.length > 0
+                        ? t.summary.itemizedMeta(
+                            member.itemShares.length,
+                            formatSharePercent(member.weight)
+                          )
+                        : t.summary.noAssignedItems}
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-[15px] font-bold text-zinc-900 tabular-nums">
+                      {formatRupiah(member.finalTotal)}
+                    </p>
+                    {member.globalDiscountShare > 0 && (
+                      <p className="text-[11px] font-medium text-green-600 tabular-nums">
+                        {formatSignedRupiah(-member.globalDiscountShare)}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Detailed Breakdown Rows */}
+                <div className="border-t border-zinc-100 mt-2.5 pt-2 space-y-1 text-xs">
+                  {member.itemShares.length === 0 ? (
+                    <p className="text-zinc-400 italic">{t.summary.noAssignedItems}</p>
+                  ) : (
+                    member.itemShares.map((item) => (
+                      <div
+                        key={item.itemId}
+                        className="flex items-start justify-between gap-2 text-zinc-700"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-medium text-zinc-800">{item.itemName}</span>
+                          {item.sharedCount > 1 && (
+                            <span className="ml-1.5 px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-500 text-[10px] font-semibold">
+                              {t.summary.sharedTag(item.sharedCount)}
+                            </span>
+                          )}
+                          {item.itemDiscount > 0 && (
+                            <span className="block text-[11px] text-green-600 tabular-nums">
+                              {t.summary.itemDiscountNote(formatRupiah(item.itemDiscount))}
+                            </span>
+                          )}
+                        </div>
+                        <span className="font-medium text-zinc-800 tabular-nums shrink-0">
+                          {formatRupiah(item.shareAmount)}
+                        </span>
+                      </div>
+                    ))
+                  )}
+
+                  {(member.globalDiscountShare > 0 ||
+                    member.taxShare > 0 ||
+                    member.serviceFeeShare > 0 ||
+                    member.additionalFeeShare > 0) && (
+                    <div className="pt-1.5 mt-1.5 border-t border-dashed border-zinc-100 space-y-1">
+                      {member.globalDiscountShare > 0 && (
+                        <div className="flex items-center justify-between gap-2 text-green-600">
+                          <span>{t.summary.globalDiscountLine}</span>
+                          <span className="font-medium tabular-nums">
+                            {formatSignedRupiah(-member.globalDiscountShare)}
+                          </span>
+                        </div>
+                      )}
+                      {member.taxShare > 0 && (
+                        <div className="flex items-center justify-between gap-2 text-zinc-600">
+                          <span>{t.summary.taxLine}</span>
+                          <span className="font-medium tabular-nums">
+                            {formatSignedRupiah(member.taxShare)}
+                          </span>
+                        </div>
+                      )}
+                      {member.serviceFeeShare > 0 && (
+                        <div className="flex items-center justify-between gap-2 text-zinc-600">
+                          <span>{t.summary.serviceFeeLine}</span>
+                          <span className="font-medium tabular-nums">
+                            {formatSignedRupiah(member.serviceFeeShare)}
+                          </span>
+                        </div>
+                      )}
+                      {member.deliveryFeeShare > 0 && (
+                        <div className="flex items-center justify-between gap-2 text-zinc-600">
+                          <span>{t.summary.deliveryFeeLine}</span>
+                          <span className="font-medium tabular-nums">
+                            {formatSignedRupiah(member.deliveryFeeShare)}
+                          </span>
+                        </div>
+                      )}
+                      {member.customFeeShares.map(
+                        (custom) =>
+                          custom.amount > 0 && (
+                            <div
+                              key={custom.id}
+                              className="flex items-center justify-between gap-2 text-zinc-600"
+                            >
+                              <span>{custom.label.trim() || t.summary.customFeeFallback}</span>
+                              <span className="font-medium tabular-nums">
+                                {formatSignedRupiah(custom.amount)}
+                              </span>
+                            </div>
+                          )
+                      )}
+                    </div>
+                  )}
+
+                  {member.isClampedToZero && (
+                    <p className="pt-1 text-[11px] font-medium text-amber-600">
+                      {t.summary.clampedZeroNote}
+                    </p>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </AccordionDetails>
+      </Accordion>
     </div>
   );
 };

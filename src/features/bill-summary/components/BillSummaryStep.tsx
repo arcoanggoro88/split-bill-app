@@ -485,9 +485,10 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
                   </span>
                 </div>
               )}
-              {bill.components.customComponents
-                .filter((c) => c.enabled && c.amount > 0)
-                .map((c) => (
+              {bill.components.extraComponentsEnabled !== false &&
+                bill.components.customComponents
+                  .filter((c) => c.enabled && c.amount > 0)
+                  .map((c) => (
                   <div key={c.id} className="flex items-center justify-between text-zinc-600">
                     <span>{c.label.trim() || t.summary.customFeeFallback}</span>
                     <span className="font-medium tabular-nums">

@@ -87,8 +87,8 @@ export const SplitCalculatorStep: React.FC<SplitCalculatorStepProps> = ({
   return (
     <div className="flex-1 flex flex-col">
       <main className="flex-1 px-4 pt-3.5 pb-24 space-y-3">
-        {/* Reconciliation / Status Strip Card (DESIGN.md Section 5.2) */}
-        <div className="bg-white rounded-2xl px-3.5 py-2.5 border border-zinc-200/80 flex items-center justify-between gap-3">
+        {/* Sticky Floating Reconciliation / Status Strip Card (DESIGN.md Section 5.2) */}
+        <div className="sticky top-3 z-30 bg-white rounded-2xl px-3.5 py-2.5 border border-zinc-200/90 shadow-[0_6px_18px_rgba(24,24,27,0.08)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
             {calculation.isReconciled ? (
               <CheckCircle2 className="size-4 text-green-600 shrink-0" strokeWidth={2} />

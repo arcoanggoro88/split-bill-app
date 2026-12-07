@@ -120,25 +120,32 @@ export function calculateSplit(input: SplitCalculationInput): SplitCalculationRe
     itemsSubtotal += subtotalByMember.get(member.id) ?? 0;
   }
 
-  // Step 3: Receipt-level nominal components (OFF evaluates to 0)
-  const globalDiscountTotal = components.globalDiscount.enabled
-    ? sanitizePositive(components.globalDiscount.amount)
-    : 0;
-  const taxTotal = components.tax.enabled ? sanitizePositive(components.tax.amount) : 0;
-  const serviceFeeTotal = components.serviceFee.enabled
-    ? sanitizePositive(components.serviceFee.amount)
-    : 0;
-  const deliveryFeeTotal = components.deliveryFee.enabled
-    ? sanitizePositive(components.deliveryFee.amount)
-    : 0;
+  // Step 3: Receipt-level nominal components (OFF or master-disabled evaluates to 0)
+  const extraEnabled = components.extraComponentsEnabled !== false;
+  const globalDiscountTotal =
+    extraEnabled && components.globalDiscount.enabled
+      ? sanitizePositive(components.globalDiscount.amount)
+      : 0;
+  const taxTotal =
+    extraEnabled && components.tax.enabled ? sanitizePositive(components.tax.amount) : 0;
+  const serviceFeeTotal =
+    extraEnabled && components.serviceFee.enabled
+      ? sanitizePositive(components.serviceFee.amount)
+      : 0;
+  const deliveryFeeTotal =
+    extraEnabled && components.deliveryFee.enabled
+      ? sanitizePositive(components.deliveryFee.amount)
+      : 0;
 
-  const activeCustomComponents = components.customComponents
-    .filter((c) => c.enabled)
-    .map((c) => ({
-      id: c.id,
-      label: c.label,
-      amount: sanitizePositive(c.amount),
-    }));
+  const activeCustomComponents = extraEnabled
+    ? components.customComponents
+        .filter((c) => c.enabled)
+        .map((c) => ({
+          id: c.id,
+          label: c.label,
+          amount: sanitizePositive(c.amount),
+        }))
+    : [];
 
   const customFeesTotal = activeCustomComponents.reduce((sum, c) => sum + c.amount, 0);
   const additionalTotal = deliveryFeeTotal + customFeesTotal;

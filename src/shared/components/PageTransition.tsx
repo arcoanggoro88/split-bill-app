@@ -57,7 +57,7 @@ export const PageTransition = forwardRef<HTMLDivElement, PageTransitionProps>(
         animate="center"
         exit="exit"
         transition={pageTransition}
-        className="flex-1 flex flex-col w-full bg-[#FAF8F6] will-change-transform"
+        className="flex-1 flex flex-col w-full bg-[#FAF8F6]"
       >
         {children}
       </motion.div>
