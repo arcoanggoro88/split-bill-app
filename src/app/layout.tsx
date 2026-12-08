@@ -1,32 +1,31 @@
-import type { Metadata, Viewport } from 'next';
-import { AppRouterCacheProvider } from '@mui/material-nextjs/v16-appRouter';
-import '@fontsource/plus-jakarta-sans/400.css';
-import '@fontsource/plus-jakarta-sans/500.css';
-import '@fontsource/plus-jakarta-sans/600.css';
-import '@fontsource/plus-jakarta-sans/700.css';
-import './globals.css';
+import type { Metadata, Viewport } from "next";
+import { AppRouterCacheProvider } from "@mui/material-nextjs/v16-appRouter";
+import "@fontsource/plus-jakarta-sans/400.css";
+import "@fontsource/plus-jakarta-sans/500.css";
+import "@fontsource/plus-jakarta-sans/600.css";
+import "@fontsource/plus-jakarta-sans/700.css";
+import "./globals.css";
 
 export const metadata: Metadata = {
-  title: 'splitz. — Split Bill & Expense Splitter',
-  description:
-    'Fast, frictionless split bill and group expense splitter in Indonesian Rupiah.',
-  applicationName: 'Splitz',
+  title: "Splitz - Split Bill & Expense Splitter",
+  description: "Fast, frictionless split bill and group expense splitter.",
+  applicationName: "Splitz",
   appleWebApp: {
     capable: true,
-    statusBarStyle: 'default',
-    title: 'Splitz',
+    statusBarStyle: "default",
+    title: "Splitz",
   },
   icons: {
-    icon: '/icon.svg',
-    apple: '/apple-touch-icon.png',
+    icon: "/icon.svg",
+    apple: "/apple-touch-icon.png",
   },
 };
 
 export const viewport: Viewport = {
-  width: 'device-width',
+  width: "device-width",
   initialScale: 1,
-  viewportFit: 'cover',
-  themeColor: '#EA580C',
+  viewportFit: "cover",
+  themeColor: "#EA580C",
 };
 
 export default function RootLayout({

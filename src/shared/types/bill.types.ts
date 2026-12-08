@@ -2,6 +2,14 @@ export type Language = 'id' | 'en';
 
 export type WizardStep = 1 | 2 | 3 | 4;
 
+export type AppScreen =
+  | 'home'
+  | 'members'
+  | 'bills'
+  | 'bill-editor'
+  | 'payment'
+  | 'summary';
+
 export type SplitMode = 'equal' | 'itemized';
 
 export type PaymentProvider =
@@ -19,6 +27,7 @@ export interface PaymentDestination {
   providerLabel: string;
   accountNumber: string;
   accountHolder: string;
+  note?: string;
 }
 
 export interface Member {
@@ -118,6 +127,57 @@ export interface SplitCalculationResult {
   memberBreakdowns: MemberBreakdown[];
 }
 
+export interface BillEntry {
+  id: string;
+  billName: string;
+  referenceTotal: number;
+  splitMode: SplitMode;
+  assignedMemberIds?: string[];
+  items: BillItem[];
+  components: ReceiptComponents;
+  createdAt: number;
+}
+
+export interface SplitSessionState {
+  screen: AppScreen;
+  members: Member[];
+  bills: BillEntry[];
+  activeDraft: BillEntry | null;
+  editingBillId: string | null;
+  paymentMethods: PaymentDestination[];
+  paymentInfo: string;
+  confirmedAt: number | null;
+}
+
+export interface SingleBillResult {
+  bill: BillEntry;
+  calculation: SplitCalculationResult;
+}
+
+export interface MemberMultiBillShare {
+  billId: string;
+  billName: string;
+  mode: SplitMode;
+  breakdown: MemberBreakdown;
+}
+
+export interface AggregatedMemberSummary {
+  memberId: string;
+  memberName: string;
+  initials: string;
+  totalAmount: number;
+  billShares: MemberMultiBillShare[];
+}
+
+export interface MultiBillCalculationResult {
+  billResults: SingleBillResult[];
+  memberSummaries: AggregatedMemberSummary[];
+  referenceTotal: number;
+  grandTotal: number;
+  reconciliationDiff: number;
+  isReconciled: boolean;
+}
+
 export const DEFAULT_RECEIPT_COMPONENTS: ReceiptComponents = {
   extraComponentsEnabled: false,
   tax: { enabled: false, amount: 0 },
@@ -145,6 +205,53 @@ export function createInitialBillState(): BillState {
       deliveryFee: { enabled: false, amount: 0 },
       customComponents: [],
     },
+    confirmedAt: null,
+  };
+}
+
+export function createEmptyBillEntry(
+  idPrefix = 'bill',
+  defaultMemberIds?: string[]
+): BillEntry {
+  return {
+    id: `${idPrefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    billName: '',
+    referenceTotal: 0,
+    splitMode: 'equal',
+    assignedMemberIds: defaultMemberIds ? [...defaultMemberIds] : undefined,
+    items: [],
+    components: {
+      extraComponentsEnabled: false,
+      tax: { enabled: false, amount: 0 },
+      serviceFee: { enabled: false, amount: 0 },
+      globalDiscount: { enabled: false, amount: 0 },
+      deliveryFee: { enabled: false, amount: 0 },
+      customComponents: [],
+    },
+    createdAt: Date.now(),
+  };
+}
+
+export function createEmptyPaymentDestination(id?: string): PaymentDestination {
+  return {
+    id: id ?? `pay-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    provider: 'bank_transfer',
+    providerLabel: '',
+    accountNumber: '',
+    accountHolder: '',
+    note: '',
+  };
+}
+
+export function createInitialSessionState(): SplitSessionState {
+  return {
+    screen: 'home',
+    members: [],
+    bills: [],
+    activeDraft: null,
+    editingBillId: null,
+    paymentMethods: [],
+    paymentInfo: '',
     confirmedAt: null,
   };
 }

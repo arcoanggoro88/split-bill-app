@@ -14,6 +14,7 @@ export interface SplitCalculationInput {
   mode: SplitMode;
   referenceTotal: number;
   members: Member[];
+  assignedMemberIds?: string[];
   items: BillItem[];
   components: ReceiptComponents;
 }
@@ -35,30 +36,45 @@ export function calculateSplit(input: SplitCalculationInput): SplitCalculationRe
   const safeReferenceTotal = sanitizePositive(input.referenceTotal);
 
   if (mode === 'equal') {
-    const memberCount = members.length;
-    const perMemberTotal = memberCount > 0 ? safeReferenceTotal / memberCount : 0;
-    const equalWeight = memberCount > 0 ? 1 / memberCount : 0;
+    const validMemberIds = new Set(members.map((m) => m.id));
+    const participatingSet =
+      input.assignedMemberIds !== undefined
+        ? new Set(input.assignedMemberIds.filter((id) => validMemberIds.has(id)))
+        : validMemberIds;
 
-    const memberBreakdowns: MemberBreakdown[] = members.map((member) => ({
-      memberId: member.id,
-      memberName: member.name,
-      initials: getMemberInitials(member.name),
-      itemShares: [],
-      itemSubtotal: perMemberTotal,
-      weight: equalWeight,
-      globalDiscountShare: 0,
-      taxShare: 0,
-      serviceFeeShare: 0,
-      deliveryFeeShare: 0,
-      customFeeShares: [],
-      additionalFeeShare: 0,
-      finalTotal: perMemberTotal,
-      isClampedToZero: false,
-    }));
+    const activeCount = participatingSet.size;
+    const perMemberTotal = activeCount > 0 ? safeReferenceTotal / activeCount : 0;
+    const equalWeight = activeCount > 0 ? 1 / activeCount : 0;
+    const grandTotal = activeCount > 0 ? safeReferenceTotal : 0;
+    const reconciliationDiff = grandTotal - safeReferenceTotal;
+    const isReconciled = Math.abs(reconciliationDiff) < RECONCILE_EPSILON;
+
+    const memberBreakdowns: MemberBreakdown[] = members.map((member) => {
+      const isParticipating = participatingSet.has(member.id);
+      const memberTotal = isParticipating ? perMemberTotal : 0;
+      const memberWeight = isParticipating ? equalWeight : 0;
+
+      return {
+        memberId: member.id,
+        memberName: member.name,
+        initials: getMemberInitials(member.name),
+        itemShares: [],
+        itemSubtotal: memberTotal,
+        weight: memberWeight,
+        globalDiscountShare: 0,
+        taxShare: 0,
+        serviceFeeShare: 0,
+        deliveryFeeShare: 0,
+        customFeeShares: [],
+        additionalFeeShare: 0,
+        finalTotal: memberTotal,
+        isClampedToZero: false,
+      };
+    });
 
     return {
       mode: 'equal',
-      itemsSubtotal: safeReferenceTotal,
+      itemsSubtotal: grandTotal,
       globalDiscountTotal: 0,
       taxTotal: 0,
       serviceFeeTotal: 0,
@@ -66,10 +82,10 @@ export function calculateSplit(input: SplitCalculationInput): SplitCalculationRe
       customFeesTotal: 0,
       additionalTotal: 0,
       netAdjustment: 0,
-      grandTotal: safeReferenceTotal,
+      grandTotal,
       referenceTotal: safeReferenceTotal,
-      reconciliationDiff: 0,
-      isReconciled: true,
+      reconciliationDiff,
+      isReconciled,
       memberBreakdowns,
     };
   }

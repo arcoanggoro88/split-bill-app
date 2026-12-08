@@ -29,9 +29,9 @@ export const WizardHeader: React.FC<WizardHeaderProps> = ({
   const { t } = useLanguage();
 
   const steps: { step: 1 | 2 | 3; label: string }[] = [
-    { step: 1, label: t.steps.setup },
-    { step: 2, label: t.steps.members },
-    { step: 3, label: t.steps.split },
+    { step: 1, label: t.steps.members },
+    { step: 2, label: t.steps.bills },
+    { step: 3, label: t.steps.payment },
   ];
 
   const handleStepClick = (target: WizardStep) => {

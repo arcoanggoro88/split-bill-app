@@ -3,9 +3,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ThemeProvider } from '@mui/material/styles';
 import Snackbar from '@mui/material/Snackbar';
-import { BillSetupStep } from '../features/bill-setup';
+import { HomeScreen } from '../features/home';
 import { MemberSelectStep } from '../features/member-select';
-import { calculateSplit, SplitCalculatorStep } from '../features/split-calculator';
+import { BillsListStep } from '../features/bills-list';
+import {
+  calculateMultiBillSplit,
+  calculateSplit,
+  SplitCalculatorStep,
+} from '../features/split-calculator';
+import { PaymentSetupStep } from '../features/payment-setup';
 import { BillSummaryStep } from '../features/bill-summary';
 import { MobileShell } from '../shared/components/MobileShell';
 import { PageTransition } from '../shared/components/PageTransition';
@@ -13,18 +19,30 @@ import { isPaymentDestinationValid } from '../shared/components/PaymentMethodIco
 import { WizardHeader } from '../shared/components/WizardHeader';
 import { TWENTY_FOUR_HOURS_MS, useLocalStorageTTL } from '../shared/hooks/useLocalStorageTTL';
 import {
+  AppScreen,
+  BillEntry,
   BillItem,
-  BillState,
-  createInitialBillState,
+  createEmptyBillEntry,
+  createInitialSessionState,
+  PaymentDestination,
   ReceiptComponents,
   SplitMode,
-  WizardStep,
+  SplitSessionState,
 } from '../shared/types/bill.types';
 import { formatRupiah } from '../shared/utils/formatCurrency';
 import { LanguageProvider, useLanguage } from './providers/LanguageProvider';
 import { splitzMuiTheme } from './theme';
 
 const BILL_STORAGE_KEY = 'splitz_active_bill_v1';
+
+const SCREEN_ORDER: Record<AppScreen, number> = {
+  home: 0,
+  members: 1,
+  bills: 2,
+  'bill-editor': 3,
+  payment: 4,
+  summary: 5,
+};
 
 function createEmptyItem(): BillItem {
   return {
@@ -36,19 +54,37 @@ function createEmptyItem(): BillItem {
   };
 }
 
+function isValidSessionShape(raw: unknown): raw is SplitSessionState {
+  if (!raw || typeof raw !== 'object') return false;
+  const candidate = raw as Partial<SplitSessionState>;
+  return (
+    typeof candidate.screen === 'string' &&
+    Array.isArray(candidate.members) &&
+    Array.isArray(candidate.bills) &&
+    Array.isArray(candidate.paymentMethods)
+  );
+}
+
 const SplitzWorkflow: React.FC = () => {
   const { t } = useLanguage();
   const {
-    value: bill,
-    setValue: setBill,
-    reset: resetBillStorage,
-  } = useLocalStorageTTL<BillState>(
+    value: rawSession,
+    setValue: setSession,
+    reset: resetSessionStorage,
+  } = useLocalStorageTTL<SplitSessionState>(
     BILL_STORAGE_KEY,
-    createInitialBillState,
+    createInitialSessionState,
     TWENTY_FOUR_HOURS_MS
   );
 
+  // Guard against legacy single-bill localStorage payloads
+  const session = useMemo<SplitSessionState>(
+    () => (isValidSessionShape(rawSession) ? rawSession : createInitialSessionState()),
+    [rawSession]
+  );
+
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [billAlert, setBillAlert] = useState<string | null>(null);
   const [navDirection, setNavDirection] = useState<1 | -1>(1);
 
   const showToast = useCallback((message: string) => {
@@ -56,223 +92,460 @@ const SplitzWorkflow: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [bill.step]);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [session.screen]);
 
-  const calculation = useMemo(
+  const navigateTo = useCallback(
+    (nextScreen: AppScreen, patch?: Partial<SplitSessionState>) => {
+      setNavDirection(
+        SCREEN_ORDER[nextScreen] >= SCREEN_ORDER[session.screen] ? 1 : -1
+      );
+      if (nextScreen !== 'bills') {
+        setBillAlert(null);
+      }
+      setSession((prev) => {
+        const base = isValidSessionShape(prev) ? prev : createInitialSessionState();
+        return {
+          ...base,
+          ...patch,
+          screen: nextScreen,
+        };
+      });
+    },
+    [session.screen, setSession]
+  );
+
+  const multiBillSummary = useMemo(
+    () => calculateMultiBillSplit(session.members, session.bills),
+    [session.members, session.bills]
+  );
+
+  const activeDraft = session.activeDraft ?? createEmptyBillEntry('draft');
+
+  const draftCalculation = useMemo(
     () =>
       calculateSplit({
-        mode: bill.splitMode,
-        referenceTotal: bill.referenceTotal,
-        members: bill.members,
-        items: bill.items,
-        components: bill.components,
+        mode: activeDraft.splitMode,
+        referenceTotal: activeDraft.referenceTotal,
+        members: session.members,
+        assignedMemberIds: activeDraft.assignedMemberIds,
+        items: activeDraft.items,
+        components: activeDraft.components,
       }),
-    [bill.splitMode, bill.referenceTotal, bill.members, bill.items, bill.components]
+    [
+      activeDraft.splitMode,
+      activeDraft.referenceTotal,
+      activeDraft.assignedMemberIds,
+      activeDraft.items,
+      activeDraft.components,
+      session.members,
+    ]
   );
 
   const maxReachableStep = useMemo<number>(() => {
-    const step1Valid =
-      bill.billName.trim().length > 0 &&
-      bill.referenceTotal > 0 &&
-      isPaymentDestinationValid(bill.paymentMethods);
-    if (!step1Valid) return 1;
-    const step2Valid = bill.members.length >= 2;
-    if (!step2Valid) return 2;
+    if (session.members.length < 2) return 1;
+    if (session.bills.length < 1) return 2;
     return 3;
-  }, [bill.billName, bill.referenceTotal, bill.paymentMethods, bill.members.length]);
+  }, [session.members.length, session.bills.length]);
 
-  const handleUpdateBill = useCallback(
-    (patch: Partial<BillState>) => {
-      setBill((prev) => ({ ...prev, ...patch }));
+  const handleHeaderStepSelect = useCallback(
+    (step: 1 | 2 | 3) => {
+      if (step === 1) {
+        navigateTo('members');
+      } else if (step === 2 && session.members.length >= 2) {
+        navigateTo('bills');
+      } else if (step === 3 && session.members.length >= 2 && session.bills.length >= 1) {
+        navigateTo('payment');
+      }
     },
-    [setBill]
+    [navigateTo, session.members.length, session.bills.length]
   );
 
-  const handleGoToStep = useCallback(
-    (step: WizardStep) => {
-      setNavDirection(step >= bill.step ? 1 : -1);
-      setBill((prev) => ({ ...prev, step }));
-    },
-    [bill.step, setBill]
-  );
-
+  // Member actions
   const handleAddMember = useCallback(
     (name: string) => {
       const id = `member-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      setBill((prev) => ({
-        ...prev,
-        members: [...prev.members, { id, name }],
-      }));
+      setSession((prev) => {
+        const base = isValidSessionShape(prev) ? prev : createInitialSessionState();
+        return {
+          ...base,
+          members: [...base.members, { id, name }],
+        };
+      });
     },
-    [setBill]
+    [setSession]
   );
 
   const handleRenameMember = useCallback(
     (id: string, name: string) => {
-      setBill((prev) => ({
-        ...prev,
-        members: prev.members.map((m) => (m.id === id ? { ...m, name } : m)),
-      }));
+      setSession((prev) => {
+        const base = isValidSessionShape(prev) ? prev : createInitialSessionState();
+        return {
+          ...base,
+          members: base.members.map((m) => (m.id === id ? { ...m, name } : m)),
+        };
+      });
     },
-    [setBill]
+    [setSession]
   );
 
   const handleRemoveMember = useCallback(
     (id: string) => {
-      setBill((prev) => ({
-        ...prev,
-        members: prev.members.filter((m) => m.id !== id),
-        items: prev.items.map((item) => ({
-          ...item,
-          assignedMemberIds: item.assignedMemberIds.filter((memberId) => memberId !== id),
-        })),
-      }));
+      setSession((prev) => {
+        const base = isValidSessionShape(prev) ? prev : createInitialSessionState();
+        return {
+          ...base,
+          members: base.members.filter((m) => m.id !== id),
+          bills: base.bills.map((bill) => ({
+            ...bill,
+            assignedMemberIds: bill.assignedMemberIds?.filter((mid) => mid !== id),
+            items: bill.items.map((item) => ({
+              ...item,
+              assignedMemberIds: item.assignedMemberIds.filter((mid) => mid !== id),
+            })),
+          })),
+          activeDraft: base.activeDraft
+            ? {
+                ...base.activeDraft,
+                assignedMemberIds: base.activeDraft.assignedMemberIds?.filter(
+                  (mid) => mid !== id
+                ),
+                items: base.activeDraft.items.map((item) => ({
+                  ...item,
+                  assignedMemberIds: item.assignedMemberIds.filter((mid) => mid !== id),
+                })),
+              }
+            : null,
+        };
+      });
     },
-    [setBill]
+    [setSession]
   );
 
-  const handleModeChange = useCallback(
+  // Bill list & draft editor actions
+  const handleStartManualBill = useCallback(() => {
+    navigateTo('bill-editor', {
+      activeDraft: createEmptyBillEntry(
+        'bill',
+        session.members.map((m) => m.id)
+      ),
+      editingBillId: null,
+    });
+  }, [navigateTo, session.members]);
+
+  const handleEditBill = useCallback(
+    (billId: string) => {
+      const found = session.bills.find((b) => b.id === billId);
+      if (!found) return;
+      navigateTo('bill-editor', {
+        activeDraft: JSON.parse(JSON.stringify(found)) as BillEntry,
+        editingBillId: found.id,
+      });
+    },
+    [navigateTo, session.bills]
+  );
+
+  const handleDeleteBill = useCallback(
+    (billId: string) => {
+      setSession((prev) => {
+        const base = isValidSessionShape(prev) ? prev : createInitialSessionState();
+        return {
+          ...base,
+          bills: base.bills.filter((b) => b.id !== billId),
+        };
+      });
+      showToast(t.billsList.billDeletedToast);
+    },
+    [setSession, showToast, t.billsList.billDeletedToast]
+  );
+
+  const updateActiveDraft = useCallback(
+    (updater: (draft: BillEntry) => BillEntry) => {
+      setSession((prev) => {
+        const base = isValidSessionShape(prev) ? prev : createInitialSessionState();
+        const current = base.activeDraft ?? createEmptyBillEntry('bill');
+        return {
+          ...base,
+          activeDraft: updater(current),
+        };
+      });
+    },
+    [setSession]
+  );
+
+  const handleUpdateDraft = useCallback(
+    (patch: Partial<BillEntry>) => {
+      updateActiveDraft((draft) => ({ ...draft, ...patch }));
+    },
+    [updateActiveDraft]
+  );
+
+  const handleDraftModeChange = useCallback(
     (mode: SplitMode) => {
-      setBill((prev) => ({
-        ...prev,
+      updateActiveDraft((draft) => ({
+        ...draft,
         splitMode: mode,
         items:
-          mode === 'itemized' && prev.items.length === 0 ? [createEmptyItem()] : prev.items,
+          mode === 'itemized' && draft.items.length === 0
+            ? [createEmptyItem()]
+            : draft.items,
       }));
     },
-    [setBill]
+    [updateActiveDraft]
   );
 
-  const handleAddItem = useCallback(() => {
-    setBill((prev) => ({
-      ...prev,
-      items: [...prev.items, createEmptyItem()],
+  const handleDraftAddItem = useCallback(() => {
+    updateActiveDraft((draft) => ({
+      ...draft,
+      items: [...draft.items, createEmptyItem()],
     }));
-  }, [setBill]);
+  }, [updateActiveDraft]);
 
-  const handleUpdateItem = useCallback(
+  const handleDraftUpdateItem = useCallback(
     (id: string, patch: Partial<BillItem>) => {
-      setBill((prev) => ({
-        ...prev,
-        items: prev.items.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+      updateActiveDraft((draft) => ({
+        ...draft,
+        items: draft.items.map((item) => (item.id === id ? { ...item, ...patch } : item)),
       }));
     },
-    [setBill]
+    [updateActiveDraft]
   );
 
-  const handleRemoveItem = useCallback(
+  const handleDraftRemoveItem = useCallback(
     (id: string) => {
-      setBill((prev) => ({
-        ...prev,
-        items: prev.items.filter((item) => item.id !== id),
+      updateActiveDraft((draft) => ({
+        ...draft,
+        items: draft.items.filter((item) => item.id !== id),
       }));
     },
-    [setBill]
+    [updateActiveDraft]
   );
 
-  const handleUpdateComponents = useCallback(
+  const handleDraftUpdateComponents = useCallback(
     (updater: (prev: ReceiptComponents) => ReceiptComponents) => {
-      setBill((prev) => ({
-        ...prev,
-        components: updater(prev.components),
+      updateActiveDraft((draft) => ({
+        ...draft,
+        components: updater(draft.components),
       }));
     },
-    [setBill]
+    [updateActiveDraft]
   );
 
-  const handleConfirmBill = useCallback(() => {
-    setNavDirection(1);
-    setBill((prev) => ({
-      ...prev,
-      step: 4,
-      confirmedAt: Date.now(),
-    }));
-  }, [setBill]);
+  const handleConfirmDraftBill = useCallback(() => {
+    const draft = session.activeDraft;
+    if (!draft) return;
 
-  const handleResetBill = useCallback(() => {
+    const isEditingExisting = Boolean(session.editingBillId);
+    const nextBills = isEditingExisting
+      ? session.bills.map((b) => (b.id === session.editingBillId ? draft : b))
+      : [...session.bills, draft];
+
+    const createdNumber = nextBills.length;
+    const alertText = isEditingExisting
+      ? t.billsList.billUpdatedAlert(draft.billName.trim())
+      : t.billsList.billCreatedAlert(createdNumber, draft.billName.trim());
+
     setNavDirection(-1);
-    resetBillStorage();
-  }, [resetBillStorage]);
+    setSession((prev) => {
+      const base = isValidSessionShape(prev) ? prev : createInitialSessionState();
+      return {
+        ...base,
+        screen: 'bills',
+        bills: nextBills,
+        activeDraft: null,
+        editingBillId: null,
+      };
+    });
+    setBillAlert(alertText);
+  }, [session.activeDraft, session.editingBillId, session.bills, setSession, t]);
+
+  const handleUpdatePaymentMethods = useCallback(
+    (paymentMethods: PaymentDestination[]) => {
+      setSession((prev) => {
+        const base = isValidSessionShape(prev) ? prev : createInitialSessionState();
+        return {
+          ...base,
+          paymentMethods,
+        };
+      });
+    },
+    [setSession]
+  );
+
+  const handleConfirmPaymentAndSummary = useCallback(() => {
+    navigateTo('summary', {
+      confirmedAt: Date.now(),
+    });
+  }, [navigateTo]);
+
+  const handleResetAll = useCallback(() => {
+    setNavDirection(-1);
+    setBillAlert(null);
+    resetSessionStorage();
+  }, [resetSessionStorage]);
+
+  // Resume target if returning via Home screen saved-session card
+  const handleResumeSession = useCallback(() => {
+    if (session.confirmedAt && session.bills.length > 0 && isPaymentDestinationValid(session.paymentMethods)) {
+      navigateTo('summary');
+    } else if (session.members.length >= 2 && session.bills.length > 0) {
+      navigateTo('bills');
+    } else if (session.members.length >= 2) {
+      navigateTo('bills');
+    } else {
+      navigateTo('members');
+    }
+  }, [session.confirmedAt, session.bills.length, session.paymentMethods, session.members.length, navigateTo]);
+
+  const hasSavedSessionData =
+    session.members.length > 0 || session.bills.length > 0;
 
   const wizardHeaderMeta = useMemo(() => {
-    if (bill.step === 1) {
+    if (session.screen === 'members') {
       return {
         step: 1 as const,
-        title: t.billSetup.title,
-        subtitle: t.billSetup.subtitle,
-        compactTotal: undefined,
-      };
-    }
-    if (bill.step === 2) {
-      return {
-        step: 2 as const,
         title: t.memberSelect.title,
         subtitle: t.memberSelect.subtitle,
         compactTotal: undefined,
       };
     }
+    if (session.screen === 'bills') {
+      return {
+        step: 2 as const,
+        title: t.billsList.title,
+        subtitle: t.billsList.subtitle,
+        compactTotal:
+          session.bills.length > 0
+            ? formatRupiah(multiBillSummary.grandTotal)
+            : undefined,
+      };
+    }
+    if (session.screen === 'bill-editor') {
+      const nextIndex = session.bills.length + 1;
+      return {
+        step: 2 as const,
+        title: session.editingBillId
+          ? t.billEditor.editTitle
+          : t.billEditor.createTitle(nextIndex),
+        subtitle: t.billEditor.subtitle,
+        compactTotal: formatRupiah(draftCalculation.grandTotal),
+      };
+    }
     return {
       step: 3 as const,
-      title: t.splitCalculator.title,
-      subtitle: t.splitCalculator.subtitle,
-      compactTotal: formatRupiah(calculation.grandTotal),
+      title: t.paymentSetup.title,
+      subtitle: t.paymentSetup.subtitle,
+      compactTotal: formatRupiah(multiBillSummary.grandTotal),
     };
-  }, [bill.step, calculation.grandTotal, t]);
+  }, [
+    session.screen,
+    session.bills.length,
+    session.editingBillId,
+    multiBillSummary.grandTotal,
+    draftCalculation.grandTotal,
+    t,
+  ]);
 
   return (
     <MobileShell>
-      {bill.step === 4 ? (
-        <BillSummaryStep
-          bill={bill}
-          calculation={calculation}
-          onEditBill={() => handleGoToStep(3)}
-          onResetBill={handleResetBill}
-          onShowToast={showToast}
-        />
+      {session.screen === 'home' ? (
+        <PageTransition key="home" stepKey="home" direction={navDirection}>
+          <HomeScreen
+            hasActiveSession={hasSavedSessionData}
+            memberCount={session.members.length}
+            billCount={session.bills.length}
+            combinedTotal={multiBillSummary.grandTotal}
+            onStartNewOrContinue={() => navigateTo('members')}
+            onResumeSession={handleResumeSession}
+            onResetSession={handleResetAll}
+          />
+        </PageTransition>
+      ) : session.screen === 'summary' ? (
+        <PageTransition key="summary" stepKey="summary" direction={navDirection}>
+          <BillSummaryStep
+            session={session}
+            summary={multiBillSummary}
+            onEditPayment={() => navigateTo('payment')}
+            onResetSession={handleResetAll}
+            onShowToast={showToast}
+          />
+        </PageTransition>
       ) : (
         <div className="flex-1 flex flex-col">
           <WizardHeader
             currentStep={wizardHeaderMeta.step}
             title={wizardHeaderMeta.title}
             subtitle={wizardHeaderMeta.subtitle}
-            onSelectStep={handleGoToStep}
+            onSelectStep={handleHeaderStepSelect}
             maxReachableStep={maxReachableStep}
             compactTotal={wizardHeaderMeta.compactTotal}
           />
 
           <div className="flex-1 flex flex-col relative overflow-x-clip bg-[#FAF8F6]">
-            <PageTransition key={bill.step} stepKey={bill.step} direction={navDirection}>
-              {bill.step === 1 && (
-                <BillSetupStep
-                  bill={bill}
-                  onUpdate={handleUpdateBill}
-                  onNext={() => handleGoToStep(2)}
-                />
-              )}
-
-              {bill.step === 2 && (
+            <PageTransition
+              key={session.screen}
+              stepKey={session.screen}
+              direction={navDirection}
+            >
+              {session.screen === 'members' && (
                 <MemberSelectStep
-                  bill={bill}
+                  members={session.members}
                   onAddMember={handleAddMember}
                   onRenameMember={handleRenameMember}
                   onRemoveMember={handleRemoveMember}
-                  onBack={() => handleGoToStep(1)}
-                  onNext={() => handleGoToStep(3)}
+                  onBack={() => navigateTo('home')}
+                  onNext={() => navigateTo('bills')}
                 />
               )}
 
-              {bill.step === 3 && (
+              {session.screen === 'bills' && (
+                <BillsListStep
+                  members={session.members}
+                  bills={session.bills}
+                  summary={multiBillSummary}
+                  alertMessage={billAlert}
+                  onDismissAlert={() => setBillAlert(null)}
+                  onStartManualBill={handleStartManualBill}
+                  onEditBill={handleEditBill}
+                  onDeleteBill={handleDeleteBill}
+                  onBack={() => navigateTo('members')}
+                  onNext={() => navigateTo('payment')}
+                  onShowToast={showToast}
+                />
+              )}
+
+              {session.screen === 'bill-editor' && (
                 <SplitCalculatorStep
-                  bill={bill}
-                  calculation={calculation}
-                  onModeChange={handleModeChange}
-                  onAddItem={handleAddItem}
-                  onUpdateItem={handleUpdateItem}
-                  onRemoveItem={handleRemoveItem}
-                  onUpdateComponents={handleUpdateComponents}
-                  onBack={() => handleGoToStep(2)}
-                  onConfirm={handleConfirmBill}
+                  members={session.members}
+                  draft={activeDraft}
+                  isEditing={Boolean(session.editingBillId)}
+                  calculation={draftCalculation}
+                  onUpdateDraft={handleUpdateDraft}
+                  onModeChange={handleDraftModeChange}
+                  onAddItem={handleDraftAddItem}
+                  onUpdateItem={handleDraftUpdateItem}
+                  onRemoveItem={handleDraftRemoveItem}
+                  onUpdateComponents={handleDraftUpdateComponents}
+                  onBack={() =>
+                    navigateTo('bills', {
+                      activeDraft: null,
+                      editingBillId: null,
+                    })
+                  }
+                  onConfirmBill={handleConfirmDraftBill}
+                  onShowToast={showToast}
+                />
+              )}
+
+              {session.screen === 'payment' && (
+                <PaymentSetupStep
+                  bills={session.bills}
+                  paymentMethods={session.paymentMethods}
+                  onUpdatePaymentMethods={handleUpdatePaymentMethods}
+                  onBack={() => navigateTo('bills')}
+                  onNext={handleConfirmPaymentAndSummary}
                   onShowToast={showToast}
                 />
               )}

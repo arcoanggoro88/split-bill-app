@@ -1,81 +1,198 @@
-import React, { useState } from 'react';
-import { AlertCircle, CheckCircle2, ArrowRight } from 'lucide-react';
-import { useLanguage } from '../../../app/providers/LanguageProvider';
-import { FloatingActionDock } from '../../../shared/components/FloatingActionDock';
+"use client";
+
+import React, { useState } from "react";
+import TextField from "@mui/material/TextField";
+import { AlertCircle, ArrowRight, CheckCircle2, Receipt } from "lucide-react";
+import { useLanguage } from "../../../app/providers/LanguageProvider";
+import { FloatingActionDock } from "../../../shared/components/FloatingActionDock";
+import { NominalInput } from "../../../shared/components/NominalInput";
 import {
+  BillEntry,
   BillItem,
-  BillState,
+  Member,
   ReceiptComponents,
   SplitCalculationResult,
   SplitMode,
-} from '../../../shared/types/bill.types';
-import { formatRupiah } from '../../../shared/utils/formatCurrency';
-import { EqualSplitView } from './EqualSplitView';
-import { ItemizedForm } from './ItemizedForm';
+} from "../../../shared/types/bill.types";
+import { formatRupiah } from "../../../shared/utils/formatCurrency";
+import { EqualSplitView } from "./EqualSplitView";
+import { ItemizedForm } from "./ItemizedForm";
+
+export type ItemizedSlide = "items" | "extras";
 
 interface SplitCalculatorStepProps {
-  bill: BillState;
+  members: Member[];
+  draft: BillEntry;
+  isEditing: boolean;
   calculation: SplitCalculationResult;
+  onUpdateDraft: (patch: Partial<BillEntry>) => void;
   onModeChange: (mode: SplitMode) => void;
   onAddItem: () => void;
   onUpdateItem: (id: string, patch: Partial<BillItem>) => void;
   onRemoveItem: (id: string) => void;
-  onUpdateComponents: (updater: (prev: ReceiptComponents) => ReceiptComponents) => void;
+  onUpdateComponents: (
+    updater: (prev: ReceiptComponents) => ReceiptComponents,
+  ) => void;
   onBack: () => void;
-  onConfirm: () => void;
+  onConfirmBill: () => void;
   onShowToast: (message: string) => void;
 }
 
 export const SplitCalculatorStep: React.FC<SplitCalculatorStepProps> = ({
-  bill,
+  members,
+  draft,
+  isEditing,
   calculation,
+  onUpdateDraft,
   onModeChange,
   onAddItem,
   onUpdateItem,
   onRemoveItem,
   onUpdateComponents,
   onBack,
-  onConfirm,
+  onConfirmBill,
   onShowToast,
 }) => {
   const { t } = useLanguage();
-  const [showValidation, setShowValidation] = useState(false);
+  const [detailsTouched, setDetailsTouched] = useState(false);
+  const [showEqualValidation, setShowEqualValidation] = useState(false);
+  const [showItemValidation, setShowItemValidation] = useState(false);
+  const [itemizedSlide, setItemizedSlide] = useState<ItemizedSlide>("items");
+  const [slideDirection, setSlideDirection] = useState<1 | -1>(1);
 
-  const validateAndConfirm = () => {
-    if (bill.splitMode === 'equal') {
-      onConfirm();
-      return;
-    }
+  const validMemberIds = new Set(members.map((m) => m.id));
+  const assignedEqualMemberIds =
+    draft.assignedMemberIds !== undefined
+      ? draft.assignedMemberIds.filter((id) => validMemberIds.has(id))
+      : members.map((m) => m.id);
 
-    setShowValidation(true);
-
-    if (bill.items.length === 0) {
-      onShowToast(t.splitCalculator.validationNoItems);
-      return;
-    }
-
-    const validMemberIds = new Set(bill.members.map((m) => m.id));
-
-    for (let i = 0; i < bill.items.length; i += 1) {
-      const item = bill.items[i];
-      if (!item.name.trim()) {
-        onShowToast(t.splitCalculator.validationItemMissingName(i + 1));
-        return;
-      }
-      if (item.price <= 0) {
-        onShowToast(t.splitCalculator.validationItemMissingPrice(item.name.trim()));
-        return;
-      }
-      const assigned = item.assignedMemberIds.filter((id) => validMemberIds.has(id));
-      if (assigned.length === 0) {
-        onShowToast(t.splitCalculator.validationItemMissingMembers(item.name.trim()));
-        return;
-      }
-    }
-
-    onConfirm();
+  const handleToggleEqualMember = (memberId: string) => {
+    const exists = assignedEqualMemberIds.includes(memberId);
+    const next = exists
+      ? assignedEqualMemberIds.filter((id) => id !== memberId)
+      : [...assignedEqualMemberIds, memberId];
+    onUpdateDraft({ assignedMemberIds: next });
   };
 
+  const handleToggleAllEqualMembers = () => {
+    const allIds = members.map((m) => m.id);
+    const allSelected =
+      allIds.length > 0 &&
+      allIds.every((id) => assignedEqualMemberIds.includes(id));
+    onUpdateDraft({ assignedMemberIds: allSelected ? [] : allIds });
+  };
+
+  const isNameValid = draft.billName.trim().length > 0;
+  const isTotalValid = draft.referenceTotal > 0;
+  const showNameError = detailsTouched && !isNameValid;
+  const showTotalError = detailsTouched && !isTotalValid;
+
+  const handleSelectItemizedSlide = (nextSlide: ItemizedSlide) => {
+    if (nextSlide === itemizedSlide) return;
+    setSlideDirection(nextSlide === "extras" ? 1 : -1);
+    setItemizedSlide(nextSlide);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }
+  };
+
+  const validateBillDetails = (): boolean => {
+    setDetailsTouched(true);
+    if (!isNameValid) {
+      onShowToast(t.billSetup.errorBillNameRequired);
+      return false;
+    }
+    if (!isTotalValid) {
+      onShowToast(t.billSetup.errorTotalRequired);
+      return false;
+    }
+    return true;
+  };
+
+  const validateItems = (): boolean => {
+    setShowItemValidation(true);
+
+    if (draft.items.length === 0) {
+      onShowToast(t.splitCalculator.validationNoItems);
+      return false;
+    }
+
+    const validMemberIds = new Set(members.map((m) => m.id));
+
+    for (let i = 0; i < draft.items.length; i += 1) {
+      const item = draft.items[i];
+      if (!item.name.trim()) {
+        onShowToast(t.splitCalculator.validationItemMissingName(i + 1));
+        return false;
+      }
+      if (item.price <= 0) {
+        onShowToast(
+          t.splitCalculator.validationItemMissingPrice(item.name.trim()),
+        );
+        return false;
+      }
+      const assigned = item.assignedMemberIds.filter((id) =>
+        validMemberIds.has(id),
+      );
+      if (assigned.length === 0) {
+        onShowToast(
+          t.splitCalculator.validationItemMissingMembers(item.name.trim()),
+        );
+        return false;
+      }
+    }
+
+    return true;
+  };
+
+  const handleDockPrimaryClick = () => {
+    if (draft.splitMode === "equal") {
+      if (!validateBillDetails()) return;
+      if (assignedEqualMemberIds.length === 0) {
+        setShowEqualValidation(true);
+        onShowToast(t.splitCalculator.validationEqualNoMembers);
+        return;
+      }
+      setShowEqualValidation(false);
+      onConfirmBill();
+      return;
+    }
+
+    if (itemizedSlide === "items") {
+      if (!validateBillDetails()) return;
+      if (!validateItems()) return;
+      handleSelectItemizedSlide("extras");
+      return;
+    }
+
+    if (!validateBillDetails() || !validateItems()) {
+      handleSelectItemizedSlide("items");
+      return;
+    }
+
+    onConfirmBill();
+  };
+
+  const handleDockBack = () => {
+    if (draft.splitMode === "itemized" && itemizedSlide === "extras") {
+      handleSelectItemizedSlide("items");
+      return;
+    }
+    onBack();
+  };
+
+  const equalSelectedCount = assignedEqualMemberIds.length;
+  const equalBadgeLabel =
+    equalSelectedCount === 0
+      ? t.splitCalculator.equalModeBadgeNone
+      : equalSelectedCount === members.length
+        ? t.splitCalculator.equalModeBadgeAll(equalSelectedCount)
+        : t.splitCalculator.equalModeBadgeSubset(
+            equalSelectedCount,
+            members.length
+          );
+  const isEqualStripValid =
+    draft.splitMode === "equal" ? equalSelectedCount > 0 : calculation.isReconciled;
   const diffAbs = Math.abs(calculation.reconciliationDiff);
   const diffLabel = calculation.isReconciled
     ? t.splitCalculator.matchesReceipt
@@ -83,34 +200,138 @@ export const SplitCalculatorStep: React.FC<SplitCalculatorStepProps> = ({
       ? t.splitCalculator.differenceOver(formatRupiah(diffAbs))
       : t.splitCalculator.differenceUnder(formatRupiah(diffAbs));
 
+  const showDetailsCard =
+    draft.splitMode === "equal" || itemizedSlide === "items";
+
+  const dockPrimaryLabel =
+    draft.splitMode === "itemized" && itemizedSlide === "items"
+      ? t.splitCalculator.ctaNextExtras
+      : isEditing
+        ? t.billEditor.ctaSaveBill
+        : t.billEditor.ctaConfirmBill;
+
   return (
     <div className="flex-1 flex flex-col">
       <main className="flex-1 px-4 pt-3.5 pb-24 space-y-3">
-        {/* Sticky Floating Reconciliation / Status Strip Card (DESIGN.md Section 5.2) */}
-        <div className="sticky top-3 z-30 bg-white rounded-2xl px-3.5 py-2.5 border border-zinc-200/90 shadow-[0_6px_18px_rgba(24,24,27,0.08)] flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 min-w-0">
-            {calculation.isReconciled ? (
-              <CheckCircle2 className="size-4 text-green-600 shrink-0" strokeWidth={2} />
-            ) : (
-              <AlertCircle className="size-4 text-amber-600 shrink-0" strokeWidth={2} />
-            )}
-            <span
-              className={`text-xs font-semibold truncate ${
-                calculation.isReconciled ? 'text-green-700' : 'text-amber-700'
-              }`}
-            >
-              {bill.splitMode === 'equal' ? t.splitCalculator.equalModeBadge : diffLabel}
-            </span>
-          </div>
-          <div className="text-right shrink-0">
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400 block leading-none">
-              {t.splitCalculator.referenceTotalLabel}
-            </span>
-            <span className="text-xs font-bold text-zinc-700 tabular-nums">
-              {formatRupiah(bill.referenceTotal)}
-            </span>
+        {/* Sticky Floating Reconciliation / Status Strip Card (visible once bill total > 0) */}
+        <div
+          className="anim-sticky-reveal sticky top-3 z-30"
+          data-open={draft.referenceTotal > 0 ? "true" : "false"}
+          aria-hidden={draft.referenceTotal <= 0}
+        >
+          <div className="anim-sticky-reveal-inner">
+            <div className="p-0.5">
+              <div className="bg-white rounded-2xl px-3.5 py-2.5 border border-zinc-200/90 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  {isEqualStripValid ? (
+                    <CheckCircle2
+                      className="size-4 text-green-600 shrink-0"
+                      strokeWidth={2}
+                    />
+                  ) : (
+                    <AlertCircle
+                      className="size-4 text-amber-600 shrink-0"
+                      strokeWidth={2}
+                    />
+                  )}
+                  <span
+                    className={`text-xs font-semibold truncate ${
+                      isEqualStripValid ? "text-green-700" : "text-amber-700"
+                    }`}
+                  >
+                    {draft.splitMode === "equal" ? equalBadgeLabel : diffLabel}
+                  </span>
+                </div>
+                <div className="text-right shrink-0">
+                  <span className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400 block leading-none">
+                    {t.splitCalculator.referenceTotalLabel}
+                  </span>
+                  <span className="text-xs font-bold text-zinc-700 tabular-nums">
+                    {formatRupiah(draft.referenceTotal)}
+                  </span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
+
+        {/* Bill Details Card (visible on Equal Split or Slide 1 of Custom Split) */}
+        {showDetailsCard && (
+          <section className="bg-white rounded-2xl p-4 border border-zinc-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-3">
+            <div className="flex items-center gap-2.5">
+              <div className="size-8 rounded-full bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
+                <Receipt className="size-4" strokeWidth={1.75} />
+              </div>
+              <h2 className="text-base font-semibold text-zinc-900">
+                {t.billSetup.billDetailsTitle}
+              </h2>
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="bill-name-input"
+                  className="text-xs font-semibold text-zinc-700"
+                >
+                  {t.billSetup.billNameLabel}
+                </label>
+                <span className="text-[10px] font-semibold uppercase tracking-wide text-orange-600">
+                  {t.common.required}
+                </span>
+              </div>
+              <TextField
+                id="bill-name-input"
+                fullWidth
+                size="small"
+                value={draft.billName}
+                onChange={(e) => onUpdateDraft({ billName: e.target.value })}
+                placeholder={t.billSetup.billNamePlaceholder}
+                error={showNameError}
+                helperText={
+                  showNameError ? t.billSetup.errorBillNameRequired : undefined
+                }
+                slotProps={{
+                  htmlInput: {
+                    maxLength: 80,
+                    "aria-label": t.billSetup.billNameLabel,
+                  },
+                }}
+              />
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="reference-total-input"
+                  className="text-xs font-semibold text-zinc-700"
+                >
+                  {t.billSetup.referenceTotalLabel}
+                </label>
+                <span className="text-[10px] font-semibold uppercase tracking-wide text-orange-600">
+                  {t.common.required}
+                </span>
+              </div>
+              <NominalInput
+                id="reference-total-input"
+                value={draft.referenceTotal}
+                onChange={(referenceTotal) => onUpdateDraft({ referenceTotal })}
+                placeholder={t.billSetup.referenceTotalPlaceholder}
+                ariaLabel={t.billSetup.referenceTotalLabel}
+                hasError={showTotalError}
+                compact
+              />
+              {showTotalError && (
+                <p
+                  role="alert"
+                  className="text-xs text-red-600 flex items-center gap-1.5 font-medium"
+                >
+                  <AlertCircle className="size-3.5 shrink-0" strokeWidth={2} />
+                  <span>{t.billSetup.errorTotalRequired}</span>
+                </p>
+              )}
+            </div>
+          </section>
+        )}
 
         {/* Split Mode Segmented Control */}
         <div
@@ -120,13 +341,15 @@ export const SplitCalculatorStep: React.FC<SplitCalculatorStepProps> = ({
         >
           <span
             aria-hidden="true"
-            data-position={bill.splitMode === 'equal' ? 'start' : 'end'}
+            data-position={draft.splitMode === "equal" ? "start" : "end"}
             className="anim-segment-thumb"
           />
-          {(['equal', 'itemized'] as SplitMode[]).map((mode) => {
-            const active = bill.splitMode === mode;
+          {(["equal", "itemized"] as SplitMode[]).map((mode) => {
+            const active = draft.splitMode === mode;
             const label =
-              mode === 'equal' ? t.splitCalculator.modeEqual : t.splitCalculator.modeItemized;
+              mode === "equal"
+                ? t.splitCalculator.modeEqual
+                : t.splitCalculator.modeItemized;
             return (
               <button
                 key={mode}
@@ -135,10 +358,13 @@ export const SplitCalculatorStep: React.FC<SplitCalculatorStepProps> = ({
                 aria-selected={active}
                 onClick={() => {
                   onModeChange(mode);
-                  setShowValidation(false);
+                  setShowEqualValidation(false);
+                  setShowItemValidation(false);
+                  setItemizedSlide("items");
+                  setSlideDirection(1);
                 }}
                 className={`relative z-10 min-h-[40px] rounded-xl text-sm font-semibold transition-colors duration-150 cursor-pointer ${
-                  active ? 'text-zinc-900' : 'text-zinc-600 hover:text-zinc-900'
+                  active ? "text-zinc-900" : "text-zinc-600 hover:text-zinc-900"
                 }`}
               >
                 {label}
@@ -148,16 +374,25 @@ export const SplitCalculatorStep: React.FC<SplitCalculatorStepProps> = ({
         </div>
 
         {/* Mode Content */}
-        <div key={bill.splitMode} className="anim-fade-up">
-          {bill.splitMode === 'equal' ? (
-            <EqualSplitView calculation={calculation} />
+        <div key={draft.splitMode} className="anim-fade-up">
+          {draft.splitMode === "equal" ? (
+            <EqualSplitView
+              members={members}
+              assignedMemberIds={assignedEqualMemberIds}
+              calculation={calculation}
+              showValidation={showEqualValidation}
+              onToggleMember={handleToggleEqualMember}
+              onToggleAllMembers={handleToggleAllEqualMembers}
+            />
           ) : (
             <ItemizedForm
-              members={bill.members}
-              items={bill.items}
-              components={bill.components}
+              members={members}
+              items={draft.items}
+              components={draft.components}
               calculation={calculation}
-              showValidation={showValidation}
+              showValidation={showItemValidation}
+              activeSlide={itemizedSlide}
+              slideDirection={slideDirection}
               onAddItem={onAddItem}
               onUpdateItem={onUpdateItem}
               onRemoveItem={onRemoveItem}
@@ -168,11 +403,11 @@ export const SplitCalculatorStep: React.FC<SplitCalculatorStepProps> = ({
       </main>
 
       <FloatingActionDock
-        onBack={onBack}
+        onBack={handleDockBack}
         backLabel={t.common.back}
-        primaryLabel={t.splitCalculator.ctaConfirm}
+        primaryLabel={dockPrimaryLabel}
         primaryIcon={<ArrowRight className="size-4" strokeWidth={2} />}
-        onPrimaryClick={validateAndConfirm}
+        onPrimaryClick={handleDockPrimaryClick}
       />
     </div>
   );

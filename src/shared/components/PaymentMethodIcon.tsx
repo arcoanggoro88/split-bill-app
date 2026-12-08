@@ -211,13 +211,13 @@ export function getActivePaymentMethods(
 }
 
 /**
- * Validates that the required single payment destination is properly configured:
- * - Exactly 1 method selected
+ * Checks whether a single payment destination satisfies required fields:
  * - Account / phone number is non-empty
  * - Bank name (for bank_transfer) or custom method name (for other) is non-empty
  */
-export function isPaymentDestinationValid(methods?: PaymentDestination[]): boolean {
-  const dest = methods?.[0];
+export function isSinglePaymentDestinationValid(
+  dest?: PaymentDestination | null
+): boolean {
   if (!dest) return false;
   if (dest.accountNumber.trim().length === 0) return false;
   if (
@@ -227,6 +227,32 @@ export function isPaymentDestinationValid(methods?: PaymentDestination[]): boole
     return false;
   }
   return true;
+}
+
+/**
+ * Checks whether an optional payment destination slot has zero user-entered text.
+ */
+export function isPaymentDestinationEmpty(dest: PaymentDestination): boolean {
+  return (
+    dest.accountNumber.trim().length === 0 &&
+    dest.providerLabel.trim().length === 0 &&
+    dest.accountHolder.trim().length === 0 &&
+    (dest.note ?? '').trim().length === 0
+  );
+}
+
+export function getValidPaymentMethods(
+  methods?: PaymentDestination[]
+): PaymentDestination[] {
+  if (!Array.isArray(methods)) return [];
+  return methods.filter((m) => isSinglePaymentDestinationValid(m));
+}
+
+/**
+ * Validates that at least 1 payment destination is properly configured.
+ */
+export function isPaymentDestinationValid(methods?: PaymentDestination[]): boolean {
+  return getValidPaymentMethods(methods).length >= 1;
 }
 
 export function formatPaymentMethodTitle(

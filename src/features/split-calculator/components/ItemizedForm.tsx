@@ -6,7 +6,6 @@ import Chip from '@mui/material/Chip';
 import IconButton from '@mui/material/IconButton';
 import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
-import { CollapseTransition } from '../../../shared/components/CollapseTransition';
 import {
   AlertCircle,
   Check,
@@ -38,6 +37,7 @@ import {
   getMemberInitials,
 } from '../../../shared/utils/formatCurrency';
 import { ComponentCard } from './ComponentCard';
+import type { ItemizedSlide } from './SplitCalculatorStep';
 
 interface ItemizedFormProps {
   members: Member[];
@@ -45,6 +45,8 @@ interface ItemizedFormProps {
   components: ReceiptComponents;
   calculation: SplitCalculationResult;
   showValidation: boolean;
+  activeSlide: ItemizedSlide;
+  slideDirection: 1 | -1;
   onAddItem: () => void;
   onUpdateItem: (id: string, patch: Partial<BillItem>) => void;
   onRemoveItem: (id: string) => void;
@@ -57,6 +59,8 @@ export const ItemizedForm: React.FC<ItemizedFormProps> = ({
   components,
   calculation,
   showValidation,
+  activeSlide,
+  slideDirection,
   onAddItem,
   onUpdateItem,
   onRemoveItem,
@@ -119,9 +123,14 @@ export const ItemizedForm: React.FC<ItemizedFormProps> = ({
   };
 
   return (
-    <div className="space-y-5">
-      {/* Ordered Items Section */}
-      <section className="space-y-3">
+    <div className="overflow-x-clip">
+      <div
+        key={activeSlide}
+        className={slideDirection >= 0 ? 'anim-page-forward' : 'anim-page-backward'}
+      >
+        {activeSlide === 'items' ? (
+          /* Slide 1: Ordered Items Section */
+          <section className="space-y-3">
         <div className="flex items-center justify-between px-1">
           <h2 className="text-lg font-bold tracking-tight text-zinc-900">
             {t.splitCalculator.orderedItemsTitle}
@@ -354,9 +363,11 @@ export const ItemizedForm: React.FC<ItemizedFormProps> = ({
           <span>{t.splitCalculator.addItemButton}</span>
         </button>
       </section>
-
-      {/* Collapsible Master Komponen Tambahan Accordion (Disabled when collapsed, Active when expanded) */}
-      <Accordion
+          ) : (
+            /* Slide 2: Additional Components & Live Preview */
+            <div className="space-y-4">
+              {/* Collapsible Master Komponen Tambahan Accordion (Disabled when collapsed, Active when expanded) */}
+              <Accordion
         expanded={isExtraOpen}
         onChange={(_, expanded) =>
           onUpdateComponents((prev) => ({
@@ -503,100 +514,69 @@ export const ItemizedForm: React.FC<ItemizedFormProps> = ({
               }
             />
 
-            {/* Other Fees */}
-            <div className="bg-white rounded-2xl p-5 border border-zinc-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-              <div className="flex items-start gap-3">
-                <div className="size-10 rounded-full bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
-                  <PlusCircle className="size-5" strokeWidth={1.75} />
+            {/* Custom Components List */}
+            {components.customComponents.map((comp) => (
+              <div
+                key={comp.id}
+                className="anim-enter-item bg-white rounded-2xl p-5 border border-zinc-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-2.5"
+              >
+                <div className="flex items-center gap-2">
+                  <TextField
+                    fullWidth
+                    size="small"
+                    value={comp.label}
+                    onChange={(e) =>
+                      handleUpdateCustomComponent(comp.id, { label: e.target.value })
+                    }
+                    placeholder={t.splitCalculator.customComponentPlaceholder}
+                    slotProps={{
+                      htmlInput: {
+                        maxLength: 50,
+                        'aria-label': t.splitCalculator.customComponentPlaceholder,
+                      },
+                    }}
+                  />
+                  <IconButton
+                    onClick={() => handleRemoveCustomComponent(comp.id)}
+                    aria-label={t.common.delete}
+                    sx={{
+                      width: 40,
+                      height: 40,
+                      flexShrink: 0,
+                      borderRadius: '12px',
+                      color: '#A1A1AA',
+                      '&:hover': { color: '#DC2626', backgroundColor: '#FEF2F2' },
+                    }}
+                  >
+                    <X className="size-4" strokeWidth={2} />
+                  </IconButton>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <h3 className="text-[15px] font-semibold text-zinc-900">
-                    {t.splitCalculator.additionalTitle}
-                  </h3>
-                  <p className="text-xs text-zinc-500 leading-relaxed mt-0.5">
-                    {t.splitCalculator.additionalDesc}
-                  </p>
+
+                <div className="pt-2.5 px-0.5 pb-1 border-t border-zinc-100">
+                  <NominalInput
+                    id={`component-custom-${comp.id}`}
+                    value={comp.amount}
+                    onChange={(amount) =>
+                      handleUpdateCustomComponent(comp.id, { amount })
+                    }
+                    ariaLabel={
+                      comp.label || t.splitCalculator.customComponentPlaceholder
+                    }
+                    compact
+                  />
                 </div>
               </div>
+            ))}
 
-              {/* Custom Components List */}
-              {components.customComponents.map((comp) => (
-                <div key={comp.id} className="anim-enter-item">
-                  <div className="mt-3 pt-3 px-0.5 pb-1 border-t border-zinc-100 space-y-2.5">
-                    <div className="flex items-center gap-2">
-                      <TextField
-                        fullWidth
-                        size="small"
-                        value={comp.label}
-                        onChange={(e) =>
-                          handleUpdateCustomComponent(comp.id, { label: e.target.value })
-                        }
-                        placeholder={t.splitCalculator.customComponentPlaceholder}
-                        slotProps={{
-                          htmlInput: {
-                            maxLength: 50,
-                            'aria-label': t.splitCalculator.customComponentPlaceholder,
-                          },
-                        }}
-                      />
-                      <div className="min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0">
-                        <Switch
-                          checked={comp.enabled}
-                          onChange={(_, enabled) =>
-                            handleUpdateCustomComponent(comp.id, { enabled })
-                          }
-                          slotProps={{
-                            input: {
-                              'aria-label': comp.label || t.splitCalculator.customComponentPlaceholder,
-                            },
-                          }}
-                        />
-                      </div>
-                      <IconButton
-                        onClick={() => handleRemoveCustomComponent(comp.id)}
-                        aria-label={t.common.delete}
-                        sx={{
-                          width: 40,
-                          height: 40,
-                          flexShrink: 0,
-                          borderRadius: '12px',
-                          color: '#A1A1AA',
-                          '&:hover': { color: '#DC2626', backgroundColor: '#FEF2F2' },
-                        }}
-                      >
-                        <X className="size-4" strokeWidth={2} />
-                      </IconButton>
-                    </div>
-
-                    <CollapseTransition open={comp.enabled}>
-                      <div className="p-1">
-                        <NominalInput
-                          id={`component-custom-${comp.id}`}
-                          value={comp.amount}
-                          onChange={(amount) =>
-                            handleUpdateCustomComponent(comp.id, { amount })
-                          }
-                          ariaLabel={
-                            comp.label || t.splitCalculator.customComponentPlaceholder
-                          }
-                          compact
-                        />
-                      </div>
-                    </CollapseTransition>
-                  </div>
-                </div>
-              ))}
-
-              {/* Dashed Add Custom Component Button */}
-              <button
-                type="button"
-                onClick={handleAddCustomComponent}
-                className="w-full min-h-[44px] py-2.5 mt-3 rounded-xl border border-dashed border-orange-300 bg-orange-50/40 text-orange-600 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-orange-50 transition-colors cursor-pointer"
-              >
-                <Plus className="size-4" strokeWidth={2.25} />
-                <span>{t.splitCalculator.addCustomButton}</span>
-              </button>
-            </div>
+            {/* Dashed Add Custom Component Button */}
+            <button
+              type="button"
+              onClick={handleAddCustomComponent}
+              className="w-full min-h-[44px] py-2.5 rounded-xl border border-dashed border-orange-300 bg-orange-50/40 text-orange-600 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-orange-50 transition-colors cursor-pointer"
+            >
+              <Plus className="size-4" strokeWidth={2.25} />
+              <span>{t.splitCalculator.addCustomButton}</span>
+            </button>
           </div>
         </AccordionDetails>
       </Accordion>
@@ -763,8 +743,11 @@ export const ItemizedForm: React.FC<ItemizedFormProps> = ({
               </li>
             ))}
           </ul>
-        </AccordionDetails>
-      </Accordion>
+              </AccordionDetails>
+            </Accordion>
+          </div>
+        )}
+      </div>
     </div>
   );
 };

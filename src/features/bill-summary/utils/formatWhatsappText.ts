@@ -2,11 +2,14 @@ import { DICTIONARY } from '../../../app/providers/LanguageProvider';
 import {
   formatPaymentMethodTitle,
   getActivePaymentMethods,
+  getValidPaymentMethods,
 } from '../../../shared/components/PaymentMethodIcon';
 import {
   BillState,
   Language,
+  MultiBillCalculationResult,
   SplitCalculationResult,
+  SplitSessionState,
 } from '../../../shared/types/bill.types';
 import {
   formatBillDate,
@@ -39,8 +42,11 @@ export function formatWhatsappText(
   lines.push('');
 
   if (calculation.mode === 'equal') {
-    lines.push(wa.equalShareNote(calculation.memberBreakdowns.length));
-    for (const member of calculation.memberBreakdowns) {
+    const participating = calculation.memberBreakdowns.filter((m) => m.weight > 0);
+    const displayMembers =
+      participating.length > 0 ? participating : calculation.memberBreakdowns;
+    lines.push(wa.equalShareNote(displayMembers.length));
+    for (const member of displayMembers) {
       lines.push(`- *${member.memberName}*: ${formatRupiah(member.finalTotal)}`);
     }
   } else {
@@ -113,6 +119,143 @@ export function formatWhatsappText(
         lines.push(`- *${title}*: ${dict.summary.paymentHolderPrefix} ${holder}`);
       } else {
         lines.push(`- *${title}*`);
+      }
+    }
+
+    if (trimmedPayment) {
+      lines.push(trimmedPayment);
+    }
+  }
+
+  lines.push('');
+  lines.push(`_${wa.footer}_`);
+
+  return lines.join('\n');
+}
+
+/**
+ * Generates clean, emoji-free WhatsApp Markdown summary across 1 or multiple bills
+ * and 1 or multiple payment destinations.
+ */
+export function formatMultiBillWhatsappText(
+  session: SplitSessionState,
+  summary: MultiBillCalculationResult,
+  language: Language
+): string {
+  const dict = DICTIONARY[language];
+  const wa = dict.whatsapp;
+  const dateText = formatBillDate(session.confirmedAt, language);
+  const validDestinations = getValidPaymentMethods(session.paymentMethods);
+  const trimmedPayment = session.paymentInfo.trim();
+
+  if (summary.billResults.length === 1) {
+    const single = summary.billResults[0];
+    const singleBillState: BillState = {
+      step: 4,
+      billName: single.bill.billName,
+      referenceTotal: single.bill.referenceTotal,
+      paymentInfo: session.paymentInfo,
+      paymentMethods: validDestinations.map((dest) => {
+        const note = dest.note?.trim();
+        return {
+          ...dest,
+          accountHolder:
+            note && dest.accountHolder.trim()
+              ? `${dest.accountHolder.trim()} - ${note}`
+              : note && !dest.accountHolder.trim()
+                ? note
+                : dest.accountHolder,
+        };
+      }),
+      members: session.members,
+      splitMode: single.bill.splitMode,
+      items: single.bill.items,
+      components: single.bill.components,
+      confirmedAt: session.confirmedAt,
+    };
+    return formatWhatsappText(singleBillState, single.calculation, language);
+  }
+
+  const lines: string[] = [];
+  const billCount = summary.billResults.length;
+
+  lines.push(`*${wa.headerTitle}: ${dict.summary.multiBillTitle(billCount)}*`);
+  lines.push(`${wa.dateLabel}: ${dateText}`);
+  lines.push(`*${wa.grandTotalLabel}: ${formatRupiah(summary.grandTotal)}*`);
+  lines.push('------------------------------');
+
+  summary.billResults.forEach(({ bill, calculation }, idx) => {
+    const modeLabel = calculation.mode === 'equal' ? wa.modeEqual : wa.modeItemized;
+    lines.push(
+      `${idx + 1}. ${bill.billName.trim()} (${modeLabel}): ${formatRupiah(calculation.grandTotal)}`
+    );
+  });
+
+  lines.push('------------------------------');
+  lines.push(`*${wa.breakdownHeader}*`);
+  lines.push('');
+
+  summary.memberSummaries.forEach((member, idx) => {
+    lines.push(`*${idx + 1}. ${member.memberName}* — *${formatRupiah(member.totalAmount)}*`);
+
+    for (const share of member.billShares) {
+      const b = share.breakdown;
+      lines.push(`  [${share.billName.trim()}]: ${formatRupiah(b.finalTotal)}`);
+
+      if (share.mode === 'itemized') {
+        for (const item of b.itemShares) {
+          const shareSuffix =
+            item.sharedCount > 1 ? ` (${dict.summary.sharedTag(item.sharedCount)})` : '';
+          lines.push(`    - ${item.itemName}${shareSuffix}: ${formatRupiah(item.shareAmount)}`);
+        }
+        if (b.globalDiscountShare > 0) {
+          lines.push(`    - ${wa.globalDiscount}: ${formatSignedRupiah(-b.globalDiscountShare)}`);
+        }
+        if (b.taxShare > 0) {
+          lines.push(`    - ${wa.tax}: ${formatSignedRupiah(b.taxShare)}`);
+        }
+        if (b.serviceFeeShare > 0) {
+          lines.push(`    - ${wa.serviceFee}: ${formatSignedRupiah(b.serviceFeeShare)}`);
+        }
+        if (b.deliveryFeeShare > 0) {
+          lines.push(`    - ${wa.deliveryFee}: ${formatSignedRupiah(b.deliveryFeeShare)}`);
+        }
+        for (const custom of b.customFeeShares) {
+          if (custom.amount > 0) {
+            const label = custom.label.trim() || dict.summary.customFeeFallback;
+            lines.push(`    - ${label}: ${formatSignedRupiah(custom.amount)}`);
+          }
+        }
+      }
+    }
+
+    if (idx < summary.memberSummaries.length - 1) {
+      lines.push('');
+    }
+  });
+
+  if (validDestinations.length > 0 || trimmedPayment) {
+    lines.push('');
+    lines.push('------------------------------');
+    lines.push(`*${wa.paymentHeader}*`);
+
+    for (const dest of validDestinations) {
+      const title = formatPaymentMethodTitle(dest, {
+        bankTransfer: dict.billSetup.paymentProviderBankTransfer,
+        other: dict.billSetup.paymentProviderOther,
+      });
+      const acct = dest.accountNumber.trim();
+      const holder = dest.accountHolder.trim();
+      const note = dest.note?.trim();
+      const holderSuffix = holder ? ` (${dict.summary.paymentHolderPrefix} ${holder})` : '';
+      const noteSuffix = note ? ` [${note}]` : '';
+
+      if (acct) {
+        lines.push(`- *${title}*: ${acct}${holderSuffix}${noteSuffix}`);
+      } else if (holder) {
+        lines.push(`- *${title}*: ${dict.summary.paymentHolderPrefix} ${holder}${noteSuffix}`);
+      } else {
+        lines.push(`- *${title}*${noteSuffix}`);
       }
     }
 

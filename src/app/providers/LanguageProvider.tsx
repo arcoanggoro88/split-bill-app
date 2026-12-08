@@ -36,9 +36,69 @@ export interface Translations {
   steps: {
     setup: string;
     members: string;
+    bills: string;
     split: string;
+    payment: string;
     summary: string;
     stepOf: (current: number, total: number) => string;
+  };
+  home: {
+    headline: string;
+    subtitle: string;
+    ctaCreateBill: string;
+    featureMembersTitle: string;
+    featureMembersDesc: string;
+    featureBillsTitle: string;
+    featureBillsDesc: string;
+    featurePaymentTitle: string;
+    featurePaymentDesc: string;
+    resumeTitle: string;
+    resumeMeta: (memberCount: number, billCount: number) => string;
+    btnResume: string;
+    btnStartFresh: string;
+  };
+  billsList: {
+    title: string;
+    subtitle: string;
+    totalBillsLabel: string;
+    billCountLabel: (count: number) => string;
+    emptyTitle: string;
+    emptyDesc: string;
+    chooseMethodTitle: string;
+    scanReceiptTitle: string;
+    scanReceiptDesc: string;
+    comingSoonBadge: string;
+    manualEntryTitle: string;
+    manualEntryDesc: string;
+    addBillButton: string;
+    billBadge: (idx: number) => string;
+    billCreatedAlert: (idx: number, name: string) => string;
+    billUpdatedAlert: (name: string) => string;
+    billDeletedToast: string;
+    editBillAria: (name: string) => string;
+    deleteBillAria: (name: string) => string;
+    errorNoBills: string;
+    ctaContinuePayment: string;
+  };
+  billEditor: {
+    createTitle: (idx: number) => string;
+    editTitle: string;
+    subtitle: string;
+    ctaConfirmBill: string;
+    ctaSaveBill: string;
+  };
+  paymentSetup: {
+    title: string;
+    subtitle: string;
+    destinationBadge: (idx: number) => string;
+    requiredBadge: string;
+    optionalBadge: string;
+    addDestinationButton: string;
+    noteLabel: string;
+    notePlaceholder: string;
+    errorAtLeastOneRequired: string;
+    errorIncompleteOptional: string;
+    ctaViewSummary: string;
   };
   billSetup: {
     title: string;
@@ -110,10 +170,15 @@ export interface Translations {
     differenceOver: (amount: string) => string;
     differenceUnder: (amount: string) => string;
     equalModeBadge: string;
+    equalModeBadgeAll: (count: number) => string;
+    equalModeBadgeSubset: (selected: number, total: number) => string;
+    equalModeBadgeNone: string;
     equalSummaryTitle: string;
     equalSummaryDesc: (total: string, count: number) => string;
     perPersonLabel: string;
     equalShareSub: (count: number) => string;
+    notParticipatingLabel: string;
+    validationEqualNoMembers: string;
     orderedItemsTitle: string;
     itemsSubtotalLabel: string;
     addItemButton: string;
@@ -147,6 +212,7 @@ export interface Translations {
     addCustomButton: string;
     livePreviewTitle: string;
     previewCollapsedHint: string;
+    ctaNextExtras: string;
     ctaConfirm: string;
     validationNoItems: string;
     validationItemMissingName: (idx: number) => string;
@@ -181,6 +247,8 @@ export interface Translations {
     customFeeFallback: string;
     clampedZeroNote: string;
     receiptTotalsTitle: string;
+    multiBillTitle: (count: number) => string;
+    billsIncludedTitle: string;
     grandTotalLabel: string;
     shareActionsTitle: string;
     shareActionsDesc: string;
@@ -247,9 +315,82 @@ export const DICTIONARY: Record<Language, Translations> = {
     steps: {
       setup: "Tagihan",
       members: "Anggota",
+      bills: "Tagihan",
       split: "Bagi",
+      payment: "Pembayaran",
       summary: "Ringkasan",
       stepOf: (current, total) => `Langkah ${current} dari ${total}`,
+    },
+    home: {
+      headline: "Tagihan rapi, tanpa drama.",
+      subtitle:
+        "Atur anggota, catat satu atau beberapa tagihan sekaligus, lalu bagikan rincian dan info transfer secara instan.",
+      ctaCreateBill: "Buat Tagihan",
+      featureMembersTitle: "1. Tentukan Peserta",
+      featureMembersDesc: "Masukkan semua teman yang ikut patungan.",
+      featureBillsTitle: "2. Kelola Banyak Tagihan",
+      featureBillsDesc:
+        "Buat satu atau beberapa tagihan dengan metode bagi rata atau khusus.",
+      featurePaymentTitle: "3. Multi Tujuan Pembayaran",
+      featurePaymentDesc:
+        "Cantumkan satu atau lebih rekening/e-wallet untuk penerima yang berbeda.",
+      resumeTitle: "Sesi Tagihan Berjalan",
+      resumeMeta: (memberCount, billCount) =>
+        `${memberCount} anggota - ${billCount} tagihan`,
+      btnResume: "Lanjutkan Sesi",
+      btnStartFresh: "Mulai Baru",
+    },
+    billsList: {
+      title: "Daftar Tagihan",
+      subtitle:
+        "Tambah satu atau beberapa tagihan, lalu lanjut ke informasi pembayaran.",
+      totalBillsLabel: "Total Gabungan",
+      billCountLabel: (count) => `${count} tagihan`,
+      emptyTitle: "Belum ada tagihan",
+      emptyDesc:
+        "Pilih cara membuat tagihan pertama untuk kelompok patungan ini.",
+      chooseMethodTitle: "Pilih Metode Buat Tagihan",
+      scanReceiptTitle: "Scan Struk",
+      scanReceiptDesc:
+        "Foto atau unggah struk untuk isi item otomatis dari kamera.",
+      comingSoonBadge: "Segera Hadir",
+      manualEntryTitle: "Isi Manual",
+      manualEntryDesc:
+        "Masukkan nama tagihan, total struk, dan atur pembagian secara manual.",
+      addBillButton: "Buat Tagihan",
+      billBadge: (idx) => `Tagihan ${idx}`,
+      billCreatedAlert: (idx, name) =>
+        `Tagihan ${idx} "${name}" berhasil terbentuk dan ditambahkan ke daftar.`,
+      billUpdatedAlert: (name) =>
+        `Perubahan pada tagihan "${name}" berhasil disimpan.`,
+      billDeletedToast: "Tagihan dihapus dari daftar.",
+      editBillAria: (name) => `Ubah tagihan ${name}`,
+      deleteBillAria: (name) => `Hapus tagihan ${name}`,
+      errorNoBills: "Buat minimal 1 tagihan terlebih dahulu sebelum lanjut.",
+      ctaContinuePayment: "Lanjut ke Pembayaran",
+    },
+    billEditor: {
+      createTitle: (idx) => `Isi Tagihan ${idx}`,
+      editTitle: "Ubah Tagihan",
+      subtitle: "Isi detail tagihan, lalu pilih metode bagi rata atau khusus.",
+      ctaConfirmBill: "Konfirmasi Tagihan",
+      ctaSaveBill: "Simpan Tagihan",
+    },
+    paymentSetup: {
+      title: "Informasi Pembayaran",
+      subtitle:
+        "Minimal 1 tujuan wajib diisi. Tambahkan tujuan lain jika penerima tiap tagihan berbeda.",
+      destinationBadge: (idx) => `Tujuan ${idx}`,
+      requiredBadge: "Wajib",
+      optionalBadge: "Opsional",
+      addDestinationButton: "Tambah Tujuan Pembayaran",
+      noteLabel: "Catatan / Untuk Tagihan",
+      notePlaceholder: "cth. Tagihan 1 (Makan Siang)",
+      errorAtLeastOneRequired:
+        "Minimal 1 tujuan pembayaran wajib diisi lengkap.",
+      errorIncompleteOptional:
+        "Lengkapi tujuan pembayaran ini atau hapus jika tidak diperlukan.",
+      ctaViewSummary: "Konfirmasi & Lihat Ringkasan",
     },
     billSetup: {
       title: "Atur Tagihan",
@@ -313,25 +454,31 @@ export const DICTIONARY: Record<Language, Translations> = {
       errorMinMembers: "Tambahkan minimal 2 anggota untuk melanjutkan.",
       editMemberAria: (name) => `Ubah nama ${name}`,
       deleteMemberAria: (name) => `Hapus ${name}`,
-      ctaContinue: "Atur Pembagian",
+      ctaContinue: "Lanjut ke Daftar Tagihan",
     },
     splitCalculator: {
       title: "Komponen Pembagian",
       subtitle:
-        "Pilih bagi rata atau rincian per item dengan nominal Rupiah tetap.",
+        "Pilih bagi langsung ke anggota tertentu atau rincian per item.",
       computedTotalLabel: "Total Terhitung",
       referenceTotalLabel: "Total Referensi",
-      modeEqual: "Bagi Rata",
+      modeEqual: "Bagi Langsung",
       modeItemized: "Khusus",
       matchesReceipt: "Sesuai total struk",
       differenceOver: (amount) => `Lebih ${amount} dari struk`,
       differenceUnder: (amount) => `Kurang ${amount} dari struk`,
-      equalModeBadge: "Pembagian sama rata tanpa pembulatan",
-      equalSummaryTitle: "Ringkasan Bagi Rata",
+      equalModeBadge: "Pembagian sama rata ke anggota terpilih",
+      equalModeBadgeAll: (count) => `Dibagi rata ke semua (${count} orang)`,
+      equalModeBadgeSubset: (selected, total) =>
+        `Dibagi ke ${selected} dari ${total} orang`,
+      equalModeBadgeNone: "Pilih minimal 1 anggota",
+      equalSummaryTitle: "Pilih Anggota Tagihan",
       equalSummaryDesc: (total, count) =>
-        `Total ${total} dibagi rata ke ${count} orang dengan presisi penuh.`,
-      perPersonLabel: "Per Orang",
-      equalShareSub: (count) => `Porsi sama rata (1/${count})`,
+        `Total ${total} dibagi ke ${count} anggota terpilih dengan presisi penuh.`,
+      perPersonLabel: "Per Anggota Terpilih",
+      equalShareSub: (count) => `Porsi 1/${count}`,
+      notParticipatingLabel: "Tidak ikut tagihan ini",
+      validationEqualNoMembers: "Pilih minimal 1 anggota untuk tagihan ini.",
       orderedItemsTitle: "Daftar Pesanan",
       itemsSubtotalLabel: "Subtotal Item",
       addItemButton: "Tambah Item Pesanan",
@@ -351,8 +498,8 @@ export const DICTIONARY: Record<Language, Translations> = {
       receiptComponentsTitle: "Komponen Tambahan",
       receiptComponentsHint:
         "Semua nilai dalam nominal Rp tetap dan dibagi proporsional.",
-      extraComponentsDisabledHint: "Nonaktif • Pajak, layanan, diskon, ongkir",
-      extraComponentsEnabledHint: "Aktif • Nilai Rp tetap dibagi proporsional",
+      extraComponentsDisabledHint: "Nonaktif - Pajak, layanan, diskon, ongkir",
+      extraComponentsEnabledHint: "Aktif - Nilai Rp tetap dibagi proporsional",
       taxTitle: "Pajak",
       taxDesc: "Pajak restoran, PB1, atau PPN dalam nominal Rp tetap.",
       serviceTitle: "Biaya Layanan",
@@ -369,6 +516,7 @@ export const DICTIONARY: Record<Language, Translations> = {
       addCustomButton: "Tambah Komponen Lain",
       livePreviewTitle: "Pratinjau Per Orang",
       previewCollapsedHint: "Ketuk untuk lihat rincian per orang",
+      ctaNextExtras: "Lanjut: Komponen & Pratinjau",
       ctaConfirm: "Konfirmasi & Lihat Ringkasan",
       validationNoItems: "Tambahkan minimal 1 item pesanan terlebih dahulu.",
       validationItemMissingName: (idx) => `Nama Item ${idx} wajib diisi.`,
@@ -383,7 +531,7 @@ export const DICTIONARY: Record<Language, Translations> = {
       actionSharePng: "Bagikan PNG",
       actionDownload: "Unduh PNG",
       actionNewBill: "Buat Baru",
-      modeEqualLabel: "Bagi Rata",
+      modeEqualLabel: "Bagi Langsung",
       modeItemizedLabel: "Khusus",
       paymentInfoTitle: "Info Pembayaran",
       paymentCopied: "Info pembayaran disalin",
@@ -392,8 +540,8 @@ export const DICTIONARY: Record<Language, Translations> = {
       paymentHolderPrefix: "a.n.",
       paymentNotesSubtitle: "Catatan / Bukti Bayar",
       memberBreakdownTitle: "Rincian Per Anggota",
-      equalShareMeta: (count) => `Bagi rata (1/${count})`,
-      itemizedMeta: (itemCount, pct) => `${itemCount} item • ${pct} porsi`,
+      equalShareMeta: (count) => `Bagi langsung (1/${count})`,
+      itemizedMeta: (itemCount, pct) => `${itemCount} item - ${pct} porsi`,
       noAssignedItems: "Tidak ada item ditetapkan",
       itemSubtotalLine: "Subtotal item",
       itemDiscountNote: (amount) => `diskon ${amount}`,
@@ -405,6 +553,8 @@ export const DICTIONARY: Record<Language, Translations> = {
       customFeeFallback: "Biaya tambahan",
       clampedZeroNote: "Total dibatasi minimum Rp 0 (diskon melebihi subtotal)",
       receiptTotalsTitle: "Ringkasan Komponen Struk",
+      multiBillTitle: (count) => `${count} Tagihan`,
+      billsIncludedTitle: "Daftar Tagihan Termasuk",
       grandTotalLabel: "Total Akhir",
       shareActionsTitle: "Bagikan Ringkasan",
       shareActionsDesc:
@@ -424,18 +574,18 @@ export const DICTIONARY: Record<Language, Translations> = {
       toastExportFailed: "Gagal membuat gambar PNG. Silakan coba lagi.",
       resetDialogTitle: "Buat Tagihan Baru?",
       resetDialogDesc:
-        "Data tagihan aktif ini akan langsung dihapus dari penyimpanan perangkat dan kembali ke Langkah 1.",
+        "Data tagihan aktif ini akan langsung dihapus dari penyimpanan perangkat dan kembali ke halaman awal.",
       resetDialogConfirm: "Hapus & Buat Baru",
     },
     whatsapp: {
       headerTitle: "RINGKASAN TAGIHAN",
       dateLabel: "Tanggal",
       modeLabel: "Metode",
-      modeEqual: "Bagi Rata",
+      modeEqual: "Bagi Langsung",
       modeItemized: "Khusus",
       grandTotalLabel: "Total Tagihan",
       breakdownHeader: "RINCIAN PER ANGGOTA",
-      equalShareNote: (count) => `Bagi rata (${count} orang)`,
+      equalShareNote: (count) => `Bagi langsung (${count} orang)`,
       itemsSubtotal: "Subtotal Item",
       globalDiscount: "Diskon Global",
       tax: "Pajak",
@@ -472,9 +622,79 @@ export const DICTIONARY: Record<Language, Translations> = {
     steps: {
       setup: "Setup",
       members: "Members",
+      bills: "Bills",
       split: "Split",
+      payment: "Payment",
       summary: "Summary",
       stepOf: (current, total) => `Step ${current} of ${total}`,
+    },
+    home: {
+      headline: "Tidying bill, zero effort.",
+      subtitle:
+        "Set your members, create one or multiple bills, and share itemized totals with payment details in seconds.",
+      ctaCreateBill: "Create Bill",
+      featureMembersTitle: "1. Add Participants",
+      featureMembersDesc: "Add everyone sharing the expenses in this group.",
+      featureBillsTitle: "2. Multiple Bills Support",
+      featureBillsDesc:
+        "Create one or more bills using Equal Split or Custom itemization.",
+      featurePaymentTitle: "3. Multi-Recipient Payment",
+      featurePaymentDesc:
+        "Add one required transfer destination and optional extra recipients.",
+      resumeTitle: "Active Bill Session",
+      resumeMeta: (memberCount, billCount) =>
+        `${memberCount} members - ${billCount} ${billCount === 1 ? "bill" : "bills"}`,
+      btnResume: "Resume Session",
+      btnStartFresh: "Start Fresh",
+    },
+    billsList: {
+      title: "Bills List",
+      subtitle: "Add one or more bills, then proceed to payment destinations.",
+      totalBillsLabel: "Combined Total",
+      billCountLabel: (count) => `${count} ${count === 1 ? "bill" : "bills"}`,
+      emptyTitle: "No bills yet",
+      emptyDesc: "Choose how to add the first bill for this group.",
+      chooseMethodTitle: "Choose How to Add a Bill",
+      scanReceiptTitle: "Scan Receipt",
+      scanReceiptDesc:
+        "Snap or upload a receipt photo to auto-extract ordered items.",
+      comingSoonBadge: "Coming Soon",
+      manualEntryTitle: "Manual Entry",
+      manualEntryDesc:
+        "Enter bill name, receipt total, and configure equal or custom split.",
+      addBillButton: "Create Bill",
+      billBadge: (idx) => `Bill ${idx}`,
+      billCreatedAlert: (idx, name) =>
+        `Bill ${idx} "${name}" was created and added to your list.`,
+      billUpdatedAlert: (name) => `Changes to "${name}" were saved.`,
+      billDeletedToast: "Bill removed from list.",
+      editBillAria: (name) => `Edit bill ${name}`,
+      deleteBillAria: (name) => `Delete bill ${name}`,
+      errorNoBills: "Please create at least 1 bill before continuing.",
+      ctaContinuePayment: "Continue to Payment",
+    },
+    billEditor: {
+      createTitle: (idx) => `Fill Bill ${idx}`,
+      editTitle: "Edit Bill",
+      subtitle: "Enter bill details and choose equal or custom split.",
+      ctaConfirmBill: "Confirm Bill",
+      ctaSaveBill: "Save Bill",
+    },
+    paymentSetup: {
+      title: "Payment Information",
+      subtitle:
+        "At least 1 destination is required. Add more if different bills go to different recipients.",
+      destinationBadge: (idx) => `Destination ${idx}`,
+      requiredBadge: "Required",
+      optionalBadge: "Optional",
+      addDestinationButton: "Add Payment Destination",
+      noteLabel: "Note / For Bill",
+      notePlaceholder: "e.g. Bill 1 (Lunch)",
+      errorAtLeastOneRequired:
+        "Please complete at least 1 payment destination.",
+      errorIncompleteOptional:
+        "Complete this optional destination or remove it.",
+      ctaViewSummary: "Confirm & View Summary",
     },
     billSetup: {
       title: "Bill Setup",
@@ -538,25 +758,33 @@ export const DICTIONARY: Record<Language, Translations> = {
       errorMinMembers: "Please add at least 2 members to proceed.",
       editMemberAria: (name) => `Edit ${name}`,
       deleteMemberAria: (name) => `Remove ${name}`,
-      ctaContinue: "Configure Split",
+      ctaContinue: "Continue to Bills List",
     },
     splitCalculator: {
       title: "Split Configuration",
       subtitle:
-        "Split equally or assign items with fixed Indonesian Rupiah amounts.",
+        "Split directly across selected members or assign items individually.",
       computedTotalLabel: "Computed Total",
       referenceTotalLabel: "Receipt Ref",
-      modeEqual: "Equal Split",
+      modeEqual: "Quick Split",
       modeItemized: "Custom Split",
       matchesReceipt: "Matches receipt total",
       differenceOver: (amount) => `Difference: +${amount}`,
       differenceUnder: (amount) => `Difference: -${amount}`,
-      equalModeBadge: "Exact unrounded equal division",
-      equalSummaryTitle: "Equal Split Preview",
+      equalModeBadge: "Exact division across selected members",
+      equalModeBadgeAll: (count) => `Split across all (${count} people)`,
+      equalModeBadgeSubset: (selected, total) =>
+        `Split across ${selected} of ${total} people`,
+      equalModeBadgeNone: "Select at least 1 member",
+      equalSummaryTitle: "Select Bill Participants",
       equalSummaryDesc: (total, count) =>
-        `${total} divided equally across ${count} members with full precision.`,
-      perPersonLabel: "Per Person",
-      equalShareSub: (count) => `Equal share (1/${count})`,
+        `${total} divided across ${count} selected ${
+          count === 1 ? "member" : "members"
+        } with full precision.`,
+      perPersonLabel: "Per Selected Member",
+      equalShareSub: (count) => `Share 1/${count}`,
+      notParticipatingLabel: "Not included in this bill",
+      validationEqualNoMembers: "Select at least 1 member for this bill.",
       orderedItemsTitle: "Ordered Items",
       itemsSubtotalLabel: "Items Subtotal",
       addItemButton: "Add Ordered Item",
@@ -578,8 +806,8 @@ export const DICTIONARY: Record<Language, Translations> = {
       receiptComponentsHint:
         "Fixed Rupiah (Rp) values distributed proportionally by order subtotal.",
       extraComponentsDisabledHint:
-        "Disabled • Tax, service, discount, delivery",
-      extraComponentsEnabledHint: "Active • Fixed Rp split proportionally",
+        "Disabled - Tax, service, discount, delivery",
+      extraComponentsEnabledHint: "Active - Fixed Rp split proportionally",
       taxTitle: "Tax",
       taxDesc: "Restaurant tax, PB1, or VAT in fixed Rupiah.",
       serviceTitle: "Service Fee",
@@ -595,6 +823,7 @@ export const DICTIONARY: Record<Language, Translations> = {
       addCustomButton: "Add Custom Component",
       livePreviewTitle: "Live Per-Member Preview",
       previewCollapsedHint: "Tap to view per-person breakdown",
+      ctaNextExtras: "Next: Extras & Preview",
       ctaConfirm: "Confirm & View Summary",
       validationNoItems:
         "Please add at least 1 ordered item before confirming.",
@@ -611,7 +840,7 @@ export const DICTIONARY: Record<Language, Translations> = {
       actionSharePng: "Share PNG",
       actionDownload: "Download",
       actionNewBill: "New Bill",
-      modeEqualLabel: "Equal Split",
+      modeEqualLabel: "Quick Split",
       modeItemizedLabel: "Custom Split",
       paymentInfoTitle: "Payment Info",
       paymentCopied: "Payment info copied",
@@ -620,9 +849,9 @@ export const DICTIONARY: Record<Language, Translations> = {
       paymentHolderPrefix: "a.n.",
       paymentNotesSubtitle: "Notes / Proof of Payment",
       memberBreakdownTitle: "Member Breakdown",
-      equalShareMeta: (count) => `Equal share (1/${count})`,
+      equalShareMeta: (count) => `Quick split (1/${count})`,
       itemizedMeta: (itemCount, pct) =>
-        `${itemCount} ${itemCount === 1 ? "item" : "items"} • ${pct} share`,
+        `${itemCount} ${itemCount === 1 ? "item" : "items"} - ${pct} share`,
       noAssignedItems: "No items assigned",
       itemSubtotalLine: "Item subtotal",
       itemDiscountNote: (amount) => `disc ${amount}`,
@@ -634,6 +863,8 @@ export const DICTIONARY: Record<Language, Translations> = {
       customFeeFallback: "Additional fee",
       clampedZeroNote: "Clamped at Rp 0 (discount exceeded subtotal)",
       receiptTotalsTitle: "Receipt Component Summary",
+      multiBillTitle: (count) => `${count} Bills`,
+      billsIncludedTitle: "Included Bills",
       grandTotalLabel: "Grand Total",
       shareActionsTitle: "Share Summary",
       shareActionsDesc:
@@ -653,18 +884,19 @@ export const DICTIONARY: Record<Language, Translations> = {
       toastExportFailed: "Could not generate PNG image. Please try again.",
       resetDialogTitle: "Start a New Bill?",
       resetDialogDesc:
-        "This immediately clears the current bill from device storage and resets to Step 1.",
+        "This immediately clears the current bill from device storage and returns to the Home screen.",
       resetDialogConfirm: "Clear & New Bill",
     },
     whatsapp: {
       headerTitle: "BILL SUMMARY",
       dateLabel: "Date",
       modeLabel: "Mode",
-      modeEqual: "Equal Split",
+      modeEqual: "Quick Split",
       modeItemized: "Custom Split",
       grandTotalLabel: "Grand Total",
       breakdownHeader: "MEMBER BREAKDOWN",
-      equalShareNote: (count) => `Equal split (${count} people)`,
+      equalShareNote: (count) =>
+        `Quick split (${count} ${count === 1 ? "person" : "people"})`,
       itemsSubtotal: "Items Subtotal",
       globalDiscount: "Global Discount",
       tax: "Tax",

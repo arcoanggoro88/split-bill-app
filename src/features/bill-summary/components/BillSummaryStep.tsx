@@ -1,51 +1,60 @@
-import React, { useRef, useState } from 'react';
-import Button from '@mui/material/Button';
-import Dialog from '@mui/material/Dialog';
-import IconButton from '@mui/material/IconButton';
+"use client";
+
+import React, { useRef, useState } from "react";
+import Button from "@mui/material/Button";
+import Dialog from "@mui/material/Dialog";
+import IconButton from "@mui/material/IconButton";
 import {
   AlertCircle,
   Check,
   CheckCircle2,
   Copy,
+  Receipt,
   RotateCcw,
   Wallet,
-} from 'lucide-react';
-import { useLanguage } from '../../../app/providers/LanguageProvider';
-import { FloatingActionDock } from '../../../shared/components/FloatingActionDock';
+} from "lucide-react";
+import { useLanguage } from "../../../app/providers/LanguageProvider";
+import { FloatingActionDock } from "../../../shared/components/FloatingActionDock";
 import {
   formatPaymentMethodTitle,
   getActivePaymentMethods,
   PaymentMethodIcon,
-} from '../../../shared/components/PaymentMethodIcon';
-import { BillState, SplitCalculationResult } from '../../../shared/types/bill.types';
+} from "../../../shared/components/PaymentMethodIcon";
+import {
+  MultiBillCalculationResult,
+  SplitSessionState,
+} from "../../../shared/types/bill.types";
 import {
   formatRupiah,
   formatSharePercent,
   formatSignedRupiah,
-} from '../../../shared/utils/formatCurrency';
-import { downloadSummaryPng, shareSummaryPng } from '../utils/exportSummaryImage';
+} from "../../../shared/utils/formatCurrency";
+import {
+  downloadSummaryPng,
+  shareSummaryPng,
+} from "../utils/exportSummaryImage";
 import {
   copyTextToClipboard,
-  formatWhatsappText,
+  formatMultiBillWhatsappText,
   shareWhatsappSummary,
-} from '../utils/formatWhatsappText';
-import { ShareActionBar } from './ShareActionBar';
-import { SummaryHeroHeader } from './SummaryHeroHeader';
-import { SummaryReceiptCard } from './SummaryReceiptCard';
+} from "../utils/formatWhatsappText";
+import { ShareActionBar } from "./ShareActionBar";
+import { SummaryHeroHeader } from "./SummaryHeroHeader";
+import { SummaryReceiptCard } from "./SummaryReceiptCard";
 
 interface BillSummaryStepProps {
-  bill: BillState;
-  calculation: SplitCalculationResult;
-  onEditBill: () => void;
-  onResetBill: () => void;
+  session: SplitSessionState;
+  summary: MultiBillCalculationResult;
+  onEditPayment: () => void;
+  onResetSession: () => void;
   onShowToast: (message: string) => void;
 }
 
 export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
-  bill,
-  calculation,
-  onEditBill,
-  onResetBill,
+  session,
+  summary,
+  onEditPayment,
+  onResetSession,
   onShowToast,
 }) => {
   const { language, t } = useLanguage();
@@ -56,19 +65,32 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
   const [copiedMethodId, setCopiedMethodId] = useState<string | null>(null);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
 
-  const activePaymentMethods = getActivePaymentMethods(bill.paymentMethods);
-  const trimmedPaymentNote = bill.paymentInfo.trim();
+  const activePaymentMethods = getActivePaymentMethods(session.paymentMethods);
+  const trimmedPaymentNote = session.paymentInfo.trim();
   const hasPaymentSection =
     activePaymentMethods.length > 0 || trimmedPaymentNote.length > 0;
 
+  const isSingleBill = summary.billResults.length === 1;
+  const singleResult = isSingleBill ? summary.billResults[0] : null;
+  const singleEqualActiveCount =
+    singleResult && singleResult.calculation.mode === "equal"
+      ? singleResult.calculation.memberBreakdowns.filter((m) => m.weight > 0).length
+      : 0;
+  const exportFileTitle = singleResult
+    ? singleResult.bill.billName.trim()
+    : `splitz-${summary.billResults.length}-bills`;
+  const heroTitle = singleResult
+    ? singleResult.bill.billName.trim()
+    : t.summary.multiBillTitle(summary.billResults.length);
+
   const handleShareWhatsapp = () => {
-    const text = formatWhatsappText(bill, calculation, language);
+    const text = formatMultiBillWhatsappText(session, summary, language);
     shareWhatsappSummary(text);
     onShowToast(t.summary.toastWhatsappCopied);
   };
 
   const handleCopyText = async () => {
-    const text = formatWhatsappText(bill, calculation, language);
+    const text = formatMultiBillWhatsappText(session, summary, language);
     await copyTextToClipboard(text);
     onShowToast(t.summary.toastTextCopied);
   };
@@ -79,12 +101,12 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
     try {
       const outcome = await shareSummaryPng(
         receiptRef.current,
-        bill.billName,
-        bill.billName.trim()
+        exportFileTitle,
+        heroTitle,
       );
-      if (outcome === 'shared') {
+      if (outcome === "shared") {
         onShowToast(t.summary.toastImageShared);
-      } else if (outcome === 'fallback-downloaded') {
+      } else if (outcome === "fallback-downloaded") {
         onShowToast(t.summary.toastImageFallbackDownload);
       }
     } catch {
@@ -98,7 +120,7 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
     if (!receiptRef.current || isExporting) return;
     setIsExporting(true);
     try {
-      await downloadSummaryPng(receiptRef.current, bill.billName);
+      await downloadSummaryPng(receiptRef.current, exportFileTitle);
       onShowToast(t.summary.toastImageDownloaded);
     } catch {
       onShowToast(t.summary.toastExportFailed);
@@ -115,15 +137,20 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
       });
       const acct = dest.accountNumber.trim();
       const holder = dest.accountHolder.trim();
-      const details = [acct, holder ? `${t.summary.paymentHolderPrefix} ${holder}` : '']
+      const note = dest.note?.trim();
+      const details = [
+        acct,
+        holder ? `${t.summary.paymentHolderPrefix} ${holder}` : "",
+        note ? `[${note}]` : "",
+      ]
         .filter(Boolean)
-        .join(' ');
+        .join(" ");
       return details ? `${title}: ${details}` : title;
     });
     if (trimmedPaymentNote) {
       lines.push(trimmedPaymentNote);
     }
-    const payload = lines.join('\n').trim();
+    const payload = lines.join("\n").trim();
     if (!payload) return;
     await copyTextToClipboard(payload);
     setPaymentCopied(true);
@@ -144,22 +171,22 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
 
   const handleConfirmReset = () => {
     setResetDialogOpen(false);
-    onResetBill();
+    onResetSession();
   };
 
-  const diffAbs = Math.abs(calculation.reconciliationDiff);
-  const diffLabel = calculation.isReconciled
+  const diffAbs = Math.abs(summary.reconciliationDiff);
+  const diffLabel = summary.isReconciled
     ? t.splitCalculator.matchesReceipt
-    : calculation.reconciliationDiff > 0
+    : summary.reconciliationDiff > 0
       ? t.splitCalculator.differenceOver(formatRupiah(diffAbs))
       : t.splitCalculator.differenceUnder(formatRupiah(diffAbs));
 
   return (
     <div className="flex-1 flex flex-col">
       <SummaryHeroHeader
-        billName={bill.billName}
-        confirmedAt={bill.confirmedAt}
-        grandTotal={calculation.grandTotal}
+        billName={heroTitle}
+        confirmedAt={session.confirmedAt}
+        grandTotal={summary.grandTotal}
         isExporting={isExporting}
         onShareWhatsapp={handleShareWhatsapp}
         onSharePng={handleSharePng}
@@ -171,26 +198,36 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
         {/* Status & Reconciliation Strip */}
         <div className="bg-white rounded-2xl px-4 py-3 border border-zinc-200/80 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
-            {calculation.isReconciled ? (
-              <CheckCircle2 className="size-4 text-green-600 shrink-0" strokeWidth={2} />
+            {summary.isReconciled ? (
+              <CheckCircle2
+                className="size-4 text-green-600 shrink-0"
+                strokeWidth={2}
+              />
             ) : (
-              <AlertCircle className="size-4 text-amber-600 shrink-0" strokeWidth={2} />
+              <AlertCircle
+                className="size-4 text-amber-600 shrink-0"
+                strokeWidth={2}
+              />
             )}
             <span
               className={`text-xs font-semibold truncate ${
-                calculation.isReconciled ? 'text-green-700' : 'text-amber-700'
+                summary.isReconciled ? "text-green-700" : "text-amber-700"
               }`}
             >
-              {calculation.mode === 'equal' ? t.summary.modeEqualLabel : diffLabel}
+              {singleResult?.calculation.mode === "equal"
+                ? t.summary.modeEqualLabel
+                : diffLabel}
             </span>
           </div>
           <span className="px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-700 text-[11px] font-semibold shrink-0 tabular-nums">
-            {calculation.memberBreakdowns.length}{' '}
-            {calculation.memberBreakdowns.length === 1 ? t.common.person : t.common.people}
+            {summary.memberSummaries.length}{" "}
+            {summary.memberSummaries.length === 1
+              ? t.common.person
+              : t.common.people}
           </span>
         </div>
 
-        {/* Optional Payment Info Card */}
+        {/* Multi-Recipient Payment Info Card */}
         {hasPaymentSection && (
           <section className="bg-white rounded-2xl p-4 border border-zinc-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-3">
             <div className="flex items-center justify-between gap-3">
@@ -209,11 +246,16 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
                 className="min-h-[36px] px-2.5 rounded-xl bg-zinc-100 hover:bg-zinc-200/80 text-zinc-700 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer"
               >
                 {paymentCopied ? (
-                  <Check className="size-3.5 text-green-600" strokeWidth={2.25} />
+                  <Check
+                    className="size-3.5 text-green-600"
+                    strokeWidth={2.25}
+                  />
                 ) : (
                   <Copy className="size-3.5" strokeWidth={1.75} />
                 )}
-                <span>{paymentCopied ? t.common.copied : t.summary.paymentCopyAll}</span>
+                <span>
+                  {paymentCopied ? t.common.copied : t.summary.paymentCopyAll}
+                </span>
               </button>
             </div>
 
@@ -226,6 +268,7 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
                   });
                   const acct = dest.accountNumber.trim();
                   const holder = dest.accountHolder.trim();
+                  const note = dest.note?.trim();
                   const copyTarget = acct || holder || title;
                   const isCopied = copiedMethodId === dest.id;
 
@@ -234,9 +277,15 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
                       key={dest.id}
                       className="rounded-xl bg-[#FAF8F6] border border-zinc-200/70 p-2.5 flex items-center gap-3"
                     >
-                      <PaymentMethodIcon provider={dest.provider} size="md" />
+                      <PaymentMethodIcon
+                        provider={dest.provider}
+                        size="md"
+                        active
+                      />
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs font-semibold text-zinc-700 truncate">{title}</p>
+                        <p className="text-xs font-semibold text-zinc-700 truncate">
+                          {title}
+                        </p>
                         {acct && (
                           <p className="text-sm font-bold text-zinc-900 tabular-nums truncate">
                             {acct}
@@ -247,23 +296,33 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
                             {t.summary.paymentHolderPrefix} {holder}
                           </p>
                         )}
+                        {note && (
+                          <p className="text-[11px] font-medium text-orange-700 truncate mt-0.5">
+                            {note}
+                          </p>
+                        )}
                       </div>
                       <IconButton
-                        onClick={() => handleCopySingleMethod(dest.id, copyTarget)}
+                        onClick={() =>
+                          handleCopySingleMethod(dest.id, copyTarget)
+                        }
                         aria-label={`${t.common.copy} ${title}`}
                         sx={{
                           width: 44,
                           height: 44,
                           mr: -0.5,
-                          borderRadius: '12px',
-                          backgroundColor: '#FFFFFF',
-                          border: '1px solid rgba(228, 228, 231, 0.8)',
-                          color: '#3F3F46',
-                          '&:hover': { backgroundColor: '#F4F4F5' },
+                          borderRadius: "12px",
+                          backgroundColor: "#FFFFFF",
+                          border: "1px solid rgba(228, 228, 231, 0.8)",
+                          color: "#3F3F46",
+                          "&:hover": { backgroundColor: "#F4F4F5" },
                         }}
                       >
                         {isCopied ? (
-                          <Check className="size-4 text-green-600" strokeWidth={2.25} />
+                          <Check
+                            className="size-4 text-green-600"
+                            strokeWidth={2.25}
+                          />
                         ) : (
                           <Copy className="size-4" strokeWidth={1.75} />
                         )}
@@ -277,7 +336,9 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
             {trimmedPaymentNote && (
               <div
                 className={
-                  activePaymentMethods.length > 0 ? 'border-t border-zinc-100 pt-2.5' : ''
+                  activePaymentMethods.length > 0
+                    ? "border-t border-zinc-100 pt-2.5"
+                    : ""
                 }
               >
                 {activePaymentMethods.length > 0 && (
@@ -293,6 +354,48 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
           </section>
         )}
 
+        {/* Included Bills List (when > 1 bill) */}
+        {!isSingleBill && (
+          <section className="bg-white rounded-2xl p-4 border border-zinc-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-2.5">
+            <div className="flex items-center gap-2.5">
+              <div className="size-8 rounded-full bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
+                <Receipt className="size-4" strokeWidth={1.75} />
+              </div>
+              <h2 className="text-[15px] font-semibold text-zinc-900">
+                {t.summary.billsIncludedTitle}
+              </h2>
+            </div>
+
+            <ul className="space-y-2 pt-1">
+              {summary.billResults.map(({ bill, calculation }, idx) => (
+                <li
+                  key={bill.id}
+                  className="rounded-xl bg-[#FAF8F6] border border-zinc-200/70 px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <span className="font-bold text-orange-700 mr-1.5">
+                      {t.billsList.billBadge(idx + 1)}
+                    </span>
+                    <span className="font-semibold text-zinc-900 truncate">
+                      {bill.billName.trim()}
+                    </span>
+                    <span className="ml-1.5 text-zinc-500">
+                      (
+                      {bill.splitMode === "equal"
+                        ? t.summary.modeEqualLabel
+                        : t.summary.modeItemizedLabel}
+                      )
+                    </span>
+                  </div>
+                  <span className="font-bold text-zinc-900 tabular-nums shrink-0">
+                    {formatRupiah(calculation.grandTotal)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {/* Full Per-Member Breakdown Cards */}
         <section className="space-y-3">
           <div className="flex items-center justify-between px-1">
@@ -300,17 +403,19 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
               {t.summary.memberBreakdownTitle}
             </h2>
             <span className="text-xs font-semibold text-zinc-500 tabular-nums">
-              {calculation.mode === 'equal'
-                ? t.summary.modeEqualLabel
-                : t.summary.modeItemizedLabel}
+              {singleResult
+                ? singleResult.calculation.mode === "equal"
+                  ? t.summary.modeEqualLabel
+                  : t.summary.modeItemizedLabel
+                : t.billsList.billCountLabel(summary.billResults.length)}
             </span>
           </div>
 
           <div className="space-y-3">
-            {calculation.memberBreakdowns.map((member) => (
+            {summary.memberSummaries.map((member) => (
               <article
                 key={member.memberId}
-                className="bg-white rounded-2xl p-4 border border-zinc-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+                className="bg-white rounded-2xl p-4 border border-zinc-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-2.5"
               >
                 {/* Header Row */}
                 <div className="flex items-center gap-3">
@@ -322,126 +427,175 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
                       {member.memberName}
                     </h3>
                     <p className="text-xs text-zinc-500">
-                      {calculation.mode === 'equal'
-                        ? t.summary.equalShareMeta(calculation.memberBreakdowns.length)
-                        : t.summary.itemizedMeta(
-                            member.itemShares.length,
-                            formatSharePercent(member.weight)
-                          )}
+                      {singleResult
+                        ? singleResult.calculation.mode === "equal"
+                          ? (member.billShares[0]?.breakdown.weight ?? 0) > 0
+                            ? t.summary.equalShareMeta(singleEqualActiveCount)
+                            : t.splitCalculator.notParticipatingLabel
+                          : t.summary.itemizedMeta(
+                              member.billShares[0]?.breakdown.itemShares
+                                .length ?? 0,
+                              formatSharePercent(
+                                member.billShares[0]?.breakdown.weight ?? 0,
+                              ),
+                            )
+                        : t.billsList.billCountLabel(member.billShares.length)}
                     </p>
                   </div>
                   <div className="text-right shrink-0">
                     <p className="text-[15px] font-bold text-zinc-900 tabular-nums">
-                      {formatRupiah(member.finalTotal)}
+                      {formatRupiah(member.totalAmount)}
                     </p>
-                    {member.globalDiscountShare > 0 && (
-                      <p className="text-[11px] font-medium text-green-600 tabular-nums">
-                        {formatSignedRupiah(-member.globalDiscountShare)}
-                      </p>
-                    )}
+                    {singleResult &&
+                      (member.billShares[0]?.breakdown.globalDiscountShare ??
+                        0) > 0 && (
+                        <p className="text-[11px] font-medium text-green-600 tabular-nums">
+                          {formatSignedRupiah(
+                            -(
+                              member.billShares[0]?.breakdown
+                                .globalDiscountShare ?? 0
+                            ),
+                          )}
+                        </p>
+                      )}
                   </div>
                 </div>
 
-                {/* Itemized Breakdown Lines */}
-                {calculation.mode === 'itemized' && (
-                  <div className="border-t border-zinc-100 mt-3 pt-2.5 space-y-1.5">
-                    {member.itemShares.length === 0 ? (
-                      <p className="text-xs text-zinc-400 italic">{t.summary.noAssignedItems}</p>
-                    ) : (
-                      member.itemShares.map((item) => (
-                        <div
-                          key={item.itemId}
-                          className="flex items-start justify-between gap-2 text-xs"
-                        >
-                          <div className="min-w-0 text-zinc-700">
-                            <span className="font-medium text-zinc-800">{item.itemName}</span>
-                            {item.sharedCount > 1 && (
-                              <span className="ml-1.5 px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-500 text-[10px] font-semibold">
-                                {t.summary.sharedTag(item.sharedCount)}
-                              </span>
-                            )}
-                            {item.itemDiscount > 0 && (
-                              <span className="block text-[11px] text-green-600 tabular-nums">
-                                {t.summary.itemDiscountNote(formatRupiah(item.itemDiscount))}
-                              </span>
-                            )}
-                          </div>
-                          <span className="font-medium text-zinc-800 tabular-nums shrink-0">
-                            {formatRupiah(item.shareAmount)}
+                {/* Per-Bill / Itemized Breakdown Lines */}
+                {member.billShares.map((share, billIdx) => {
+                  const b = share.breakdown;
+                  const showBillSubheader = !isSingleBill;
+                  const showItemDetails = share.mode === "itemized";
+
+                  if (!showBillSubheader && !showItemDetails) return null;
+
+                  return (
+                    <div
+                      key={share.billId}
+                      className="border-t border-zinc-100 pt-2.5 space-y-1.5"
+                    >
+                      {showBillSubheader && (
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-semibold text-zinc-800 truncate">
+                            {t.billsList.billBadge(billIdx + 1)} -{" "}
+                            {share.billName.trim()}
+                          </span>
+                          <span className="font-bold text-zinc-900 tabular-nums shrink-0">
+                            {formatRupiah(b.finalTotal)}
                           </span>
                         </div>
-                      ))
-                    )}
+                      )}
 
-                    {/* Proportional Receipt Adjustments */}
-                    {(member.globalDiscountShare > 0 ||
-                      member.taxShare > 0 ||
-                      member.serviceFeeShare > 0 ||
-                      member.additionalFeeShare > 0) && (
-                      <div className="pt-1.5 mt-1.5 border-t border-dashed border-zinc-100 space-y-1 text-xs">
-                        {member.globalDiscountShare > 0 && (
-                          <div className="flex items-center justify-between gap-2 text-green-600">
-                            <span>{t.summary.globalDiscountLine}</span>
-                            <span className="font-medium tabular-nums">
-                              {formatSignedRupiah(-member.globalDiscountShare)}
-                            </span>
-                          </div>
-                        )}
-                        {member.taxShare > 0 && (
-                          <div className="flex items-center justify-between gap-2 text-zinc-600">
-                            <span>{t.summary.taxLine}</span>
-                            <span className="font-medium tabular-nums">
-                              {formatSignedRupiah(member.taxShare)}
-                            </span>
-                          </div>
-                        )}
-                        {member.serviceFeeShare > 0 && (
-                          <div className="flex items-center justify-between gap-2 text-zinc-600">
-                            <span>{t.summary.serviceFeeLine}</span>
-                            <span className="font-medium tabular-nums">
-                              {formatSignedRupiah(member.serviceFeeShare)}
-                            </span>
-                          </div>
-                        )}
-                        {member.deliveryFeeShare > 0 && (
-                          <div className="flex items-center justify-between gap-2 text-zinc-600">
-                            <span>{t.summary.deliveryFeeLine}</span>
-                            <span className="font-medium tabular-nums">
-                              {formatSignedRupiah(member.deliveryFeeShare)}
-                            </span>
-                          </div>
-                        )}
-                        {member.customFeeShares.map(
-                          (custom) =>
-                            custom.amount > 0 && (
+                      {showItemDetails && (
+                        <>
+                          {b.itemShares.length === 0 ? (
+                            <p className="text-xs text-zinc-400 italic">
+                              {t.summary.noAssignedItems}
+                            </p>
+                          ) : (
+                            b.itemShares.map((item) => (
                               <div
-                                key={custom.id}
-                                className="flex items-center justify-between gap-2 text-zinc-600"
+                                key={item.itemId}
+                                className="flex items-start justify-between gap-2 text-xs"
                               >
-                                <span>{custom.label.trim() || t.summary.customFeeFallback}</span>
-                                <span className="font-medium tabular-nums">
-                                  {formatSignedRupiah(custom.amount)}
+                                <div className="min-w-0 text-zinc-700">
+                                  <span className="font-medium text-zinc-800">
+                                    {item.itemName}
+                                  </span>
+                                  {item.sharedCount > 1 && (
+                                    <span className="ml-1.5 px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-500 text-[10px] font-semibold">
+                                      {t.summary.sharedTag(item.sharedCount)}
+                                    </span>
+                                  )}
+                                  {item.itemDiscount > 0 && (
+                                    <span className="block text-[11px] text-green-600 tabular-nums">
+                                      {t.summary.itemDiscountNote(
+                                        formatRupiah(item.itemDiscount),
+                                      )}
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="font-medium text-zinc-800 tabular-nums shrink-0">
+                                  {formatRupiah(item.shareAmount)}
                                 </span>
                               </div>
-                            )
-                        )}
-                      </div>
-                    )}
+                            ))
+                          )}
 
-                    {member.isClampedToZero && (
-                      <p className="pt-1 text-[11px] font-medium text-amber-600">
-                        {t.summary.clampedZeroNote}
-                      </p>
-                    )}
-                  </div>
-                )}
+                          {(b.globalDiscountShare > 0 ||
+                            b.taxShare > 0 ||
+                            b.serviceFeeShare > 0 ||
+                            b.additionalFeeShare > 0) && (
+                            <div className="pt-1.5 mt-1.5 border-t border-dashed border-zinc-100 space-y-1 text-xs">
+                              {b.globalDiscountShare > 0 && (
+                                <div className="flex items-center justify-between gap-2 text-green-600">
+                                  <span>{t.summary.globalDiscountLine}</span>
+                                  <span className="font-medium tabular-nums">
+                                    {formatSignedRupiah(-b.globalDiscountShare)}
+                                  </span>
+                                </div>
+                              )}
+                              {b.taxShare > 0 && (
+                                <div className="flex items-center justify-between gap-2 text-zinc-600">
+                                  <span>{t.summary.taxLine}</span>
+                                  <span className="font-medium tabular-nums">
+                                    {formatSignedRupiah(b.taxShare)}
+                                  </span>
+                                </div>
+                              )}
+                              {b.serviceFeeShare > 0 && (
+                                <div className="flex items-center justify-between gap-2 text-zinc-600">
+                                  <span>{t.summary.serviceFeeLine}</span>
+                                  <span className="font-medium tabular-nums">
+                                    {formatSignedRupiah(b.serviceFeeShare)}
+                                  </span>
+                                </div>
+                              )}
+                              {b.deliveryFeeShare > 0 && (
+                                <div className="flex items-center justify-between gap-2 text-zinc-600">
+                                  <span>{t.summary.deliveryFeeLine}</span>
+                                  <span className="font-medium tabular-nums">
+                                    {formatSignedRupiah(b.deliveryFeeShare)}
+                                  </span>
+                                </div>
+                              )}
+                              {b.customFeeShares.map(
+                                (custom) =>
+                                  custom.amount > 0 && (
+                                    <div
+                                      key={custom.id}
+                                      className="flex items-center justify-between gap-2 text-zinc-600"
+                                    >
+                                      <span>
+                                        {custom.label.trim() ||
+                                          t.summary.customFeeFallback}
+                                      </span>
+                                      <span className="font-medium tabular-nums">
+                                        {formatSignedRupiah(custom.amount)}
+                                      </span>
+                                    </div>
+                                  ),
+                              )}
+                            </div>
+                          )}
+
+                          {b.isClampedToZero && (
+                            <p className="pt-1 text-[11px] font-medium text-amber-600">
+                              {t.summary.clampedZeroNote}
+                            </p>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
               </article>
             ))}
           </div>
         </section>
 
-        {/* Receipt Component Totals Card (Itemized Mode) */}
-        {calculation.mode === 'itemized' && (
+        {/* Receipt Component Totals Card (Single Itemized Mode) */}
+        {singleResult && singleResult.calculation.mode === "itemized" && (
           <section className="bg-white rounded-2xl p-4 border border-zinc-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-2">
             <h2 className="text-[15px] font-semibold text-zinc-900">
               {t.summary.receiptTotalsTitle}
@@ -450,55 +604,68 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
               <div className="flex items-center justify-between text-zinc-600">
                 <span>{t.splitCalculator.itemsSubtotalLabel}</span>
                 <span className="font-medium text-zinc-800 tabular-nums">
-                  {formatRupiah(calculation.itemsSubtotal)}
+                  {formatRupiah(singleResult.calculation.itemsSubtotal)}
                 </span>
               </div>
-              {calculation.globalDiscountTotal > 0 && (
+              {singleResult.calculation.globalDiscountTotal > 0 && (
                 <div className="flex items-center justify-between text-green-600">
                   <span>{t.summary.globalDiscountLine}</span>
                   <span className="font-medium tabular-nums">
-                    {formatSignedRupiah(-calculation.globalDiscountTotal)}
+                    {formatSignedRupiah(
+                      -singleResult.calculation.globalDiscountTotal,
+                    )}
                   </span>
                 </div>
               )}
-              {calculation.taxTotal > 0 && (
+              {singleResult.calculation.taxTotal > 0 && (
                 <div className="flex items-center justify-between text-zinc-600">
                   <span>{t.summary.taxLine}</span>
                   <span className="font-medium tabular-nums">
-                    {formatSignedRupiah(calculation.taxTotal)}
+                    {formatSignedRupiah(singleResult.calculation.taxTotal)}
                   </span>
                 </div>
               )}
-              {calculation.serviceFeeTotal > 0 && (
+              {singleResult.calculation.serviceFeeTotal > 0 && (
                 <div className="flex items-center justify-between text-zinc-600">
                   <span>{t.summary.serviceFeeLine}</span>
                   <span className="font-medium tabular-nums">
-                    {formatSignedRupiah(calculation.serviceFeeTotal)}
+                    {formatSignedRupiah(
+                      singleResult.calculation.serviceFeeTotal,
+                    )}
                   </span>
                 </div>
               )}
-              {calculation.deliveryFeeTotal > 0 && (
+              {singleResult.calculation.deliveryFeeTotal > 0 && (
                 <div className="flex items-center justify-between text-zinc-600">
                   <span>{t.summary.deliveryFeeLine}</span>
                   <span className="font-medium tabular-nums">
-                    {formatSignedRupiah(calculation.deliveryFeeTotal)}
+                    {formatSignedRupiah(
+                      singleResult.calculation.deliveryFeeTotal,
+                    )}
                   </span>
                 </div>
               )}
-              {bill.components.extraComponentsEnabled !== false &&
-                bill.components.customComponents
+              {singleResult.bill.components.extraComponentsEnabled !== false &&
+                singleResult.bill.components.customComponents
                   .filter((c) => c.enabled && c.amount > 0)
                   .map((c) => (
-                  <div key={c.id} className="flex items-center justify-between text-zinc-600">
-                    <span>{c.label.trim() || t.summary.customFeeFallback}</span>
-                    <span className="font-medium tabular-nums">
-                      {formatSignedRupiah(c.amount)}
-                    </span>
-                  </div>
-                ))}
+                    <div
+                      key={c.id}
+                      className="flex items-center justify-between text-zinc-600"
+                    >
+                      <span>
+                        {c.label.trim() || t.summary.customFeeFallback}
+                      </span>
+                      <span className="font-medium tabular-nums">
+                        {formatSignedRupiah(c.amount)}
+                      </span>
+                    </div>
+                  ))}
               <div className="pt-2.5 mt-2 border-t border-zinc-100 flex items-center justify-between text-sm font-bold text-zinc-900">
                 <span>{t.summary.grandTotalLabel}</span>
-                <span className="tabular-nums">{formatRupiah(calculation.grandTotal)}</span>
+                <span className="tabular-nums">
+                  {formatRupiah(singleResult.calculation.grandTotal)}
+                </span>
               </div>
             </div>
           </section>
@@ -519,12 +686,16 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
         aria-hidden="true"
         className="fixed -left-[9999px] top-0 pointer-events-none"
       >
-        <SummaryReceiptCard ref={receiptRef} bill={bill} calculation={calculation} />
+        <SummaryReceiptCard
+          ref={receiptRef}
+          session={session}
+          summary={summary}
+        />
       </div>
 
       {/* Floating Bottom Action Dock */}
       <FloatingActionDock
-        onBack={onEditBill}
+        onBack={onEditPayment}
         backLabel={t.summary.editBillAria}
         primaryLabel={t.summary.btnDoneNewBill}
         primaryIcon={<RotateCcw className="size-4" strokeWidth={2} />}
@@ -563,9 +734,9 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
               sx={{
                 minHeight: 44,
                 px: 2,
-                backgroundColor: '#F4F4F5',
-                color: '#3F3F46',
-                '&:hover': { backgroundColor: '#E4E4E7' },
+                backgroundColor: "#F4F4F5",
+                color: "#3F3F46",
+                "&:hover": { backgroundColor: "#E4E4E7" },
               }}
             >
               {t.common.cancel}

@@ -15,11 +15,11 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../../../app/providers/LanguageProvider';
 import { FloatingActionDock } from '../../../shared/components/FloatingActionDock';
-import { BillState, Member } from '../../../shared/types/bill.types';
+import { Member } from '../../../shared/types/bill.types';
 import { getMemberInitials } from '../../../shared/utils/formatCurrency';
 
 interface MemberSelectStepProps {
-  bill: BillState;
+  members: Member[];
   onAddMember: (name: string) => void;
   onRenameMember: (id: string, name: string) => void;
   onRemoveMember: (id: string) => void;
@@ -28,7 +28,7 @@ interface MemberSelectStepProps {
 }
 
 export const MemberSelectStep: React.FC<MemberSelectStepProps> = ({
-  bill,
+  members,
   onAddMember,
   onRenameMember,
   onRemoveMember,
@@ -46,7 +46,7 @@ export const MemberSelectStep: React.FC<MemberSelectStepProps> = ({
 
   const isDuplicateName = (candidate: string, ignoreId?: string): boolean => {
     const normalized = candidate.trim().toLowerCase();
-    return bill.members.some(
+    return members.some(
       (m) => m.id !== ignoreId && m.name.trim().toLowerCase() === normalized
     );
   };
@@ -95,7 +95,7 @@ export const MemberSelectStep: React.FC<MemberSelectStepProps> = ({
   };
 
   const handleContinue = () => {
-    if (bill.members.length < 2) {
+    if (members.length < 2) {
       setContinueError(true);
       return;
     }
@@ -103,7 +103,7 @@ export const MemberSelectStep: React.FC<MemberSelectStepProps> = ({
     onNext();
   };
 
-  const hasEnoughMembers = bill.members.length >= 2;
+  const hasEnoughMembers = members.length >= 2;
 
   return (
     <div className="flex-1 flex flex-col">
@@ -136,7 +136,7 @@ export const MemberSelectStep: React.FC<MemberSelectStepProps> = ({
             }`}
           >
             {hasEnoughMembers
-              ? t.memberSelect.readyToSplit(bill.members.length)
+              ? t.memberSelect.readyToSplit(members.length)
               : continueError
                 ? t.memberSelect.errorMinMembers
                 : t.memberSelect.minMembersWarning}
@@ -194,11 +194,11 @@ export const MemberSelectStep: React.FC<MemberSelectStepProps> = ({
               {t.memberSelect.circleListTitle}
             </h2>
             <span className="px-2 py-0.5 rounded-full bg-zinc-200/70 text-zinc-700 text-xs font-semibold tabular-nums">
-              {bill.members.length}
+              {members.length}
             </span>
           </div>
 
-          {bill.members.length === 0 ? (
+          {members.length === 0 ? (
             <div className="bg-white rounded-2xl p-4 border border-dashed border-zinc-300 text-center space-y-1.5">
               <div className="size-9 rounded-full bg-orange-50 text-orange-600 mx-auto flex items-center justify-center">
                 <Users className="size-4" strokeWidth={1.75} />
@@ -212,7 +212,7 @@ export const MemberSelectStep: React.FC<MemberSelectStepProps> = ({
             </div>
           ) : (
             <ul className="space-y-2">
-              {bill.members.map((member) => {
+              {members.map((member) => {
                 const isEditing = editingId === member.id;
                 const initials = getMemberInitials(
                   isEditing ? editingName || member.name : member.name

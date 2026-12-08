@@ -222,4 +222,37 @@ describe('calculateSplit — PRD Section 5 & 6 Verification', () => {
     expect(result.grandTotal).toBe(100_000);
     expect(result.isReconciled).toBe(true);
   });
+
+  it('Quick Split supports selecting a subset of participating members or zero members', () => {
+    const members = makeMembers(['Andi', 'Budi', 'Citra']);
+    const [andi, budi] = members;
+
+    const subsetResult = calculateSplit({
+      mode: 'equal',
+      referenceTotal: 100_000,
+      members,
+      assignedMemberIds: [andi.id, budi.id],
+      items: [],
+      components: DEFAULT_RECEIPT_COMPONENTS,
+    });
+
+    expect(subsetResult.grandTotal).toBe(100_000);
+    expect(subsetResult.isReconciled).toBe(true);
+    expect(subsetResult.memberBreakdowns[0].finalTotal).toBe(50_000);
+    expect(subsetResult.memberBreakdowns[1].finalTotal).toBe(50_000);
+    expect(subsetResult.memberBreakdowns[2].finalTotal).toBe(0);
+    expect(subsetResult.memberBreakdowns[2].weight).toBe(0);
+
+    const emptyResult = calculateSplit({
+      mode: 'equal',
+      referenceTotal: 100_000,
+      members,
+      assignedMemberIds: [],
+      items: [],
+      components: DEFAULT_RECEIPT_COMPONENTS,
+    });
+
+    expect(emptyResult.grandTotal).toBe(0);
+    expect(emptyResult.isReconciled).toBe(false);
+  });
 });

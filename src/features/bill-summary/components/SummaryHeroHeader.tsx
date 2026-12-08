@@ -72,7 +72,7 @@ export const SummaryHeroHeader: React.FC<SummaryHeroHeaderProps> = ({
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-[11px] font-semibold tracking-wide text-orange-50 max-w-full">
           <span className="truncate">{billName.trim()}</span>
           <span aria-hidden="true" className="opacity-60">
-            •
+            -
           </span>
           <span className="shrink-0 opacity-90">{formattedDate}</span>
         </div>
