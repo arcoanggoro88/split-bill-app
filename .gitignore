@@ -7,6 +7,9 @@ yarn-error.log*
 pnpm-debug.log*
 
 node_modules
+.next/
+out/
+next-env.d.ts
 dist
 dist-ssr
 *.local

@@ -1,6 +1,6 @@
 import React from 'react';
 import Switch from '@mui/material/Switch';
-import { AnimatePresence, motion } from 'motion/react';
+import { CollapseTransition } from '../../../shared/components/CollapseTransition';
 import { NominalInput } from '../../../shared/components/NominalInput';
 
 interface ComponentCardProps {
@@ -16,7 +16,7 @@ interface ComponentCardProps {
 }
 
 /**
- * Reusable switchable fixed-nominal receipt component card (Tax, Service Fee, Global Discount).
+ * Reusable switchable fixed-nominal receipt component card (Tax, Service Fee, Global Discount, Delivery Fee).
  * Strictly follows DESIGN.md Section 5.3.
  */
 export const ComponentCard: React.FC<ComponentCardProps> = ({
@@ -53,28 +53,17 @@ export const ComponentCard: React.FC<ComponentCardProps> = ({
         </div>
       </div>
 
-      <AnimatePresence initial={false}>
-        {enabled && (
-          <motion.div
-            key="nominal-input"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-            className="overflow-hidden"
-          >
-            <div className="mt-3 pt-3 px-0.5 pb-1 border-t border-zinc-100">
-              <NominalInput
-                id={inputId}
-                value={amount}
-                onChange={onAmountChange}
-                ariaLabel={title}
-                compact
-              />
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <CollapseTransition open={enabled}>
+        <div className="mt-3 pt-3 px-0.5 pb-1 border-t border-zinc-100">
+          <NominalInput
+            id={inputId}
+            value={amount}
+            onChange={onAmountChange}
+            ariaLabel={title}
+            compact
+          />
+        </div>
+      </CollapseTransition>
     </div>
   );
 };

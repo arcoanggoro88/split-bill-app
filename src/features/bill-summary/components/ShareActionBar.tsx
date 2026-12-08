@@ -37,7 +37,7 @@ export const ShareActionBar: React.FC<ShareActionBarProps> = ({
         <button
           type="button"
           onClick={onShareWhatsapp}
-          className="w-full min-h-[44px] px-4 rounded-xl bg-orange-600 hover:bg-orange-700 active:scale-[0.99] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all duration-150 cursor-pointer"
+          className="anim-press w-full min-h-[44px] px-4 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer"
         >
           <MessageSquare className="size-4" strokeWidth={2} />
           <span>{t.summary.btnShareWhatsapp}</span>

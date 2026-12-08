@@ -6,7 +6,7 @@ import Chip from '@mui/material/Chip';
 import IconButton from '@mui/material/IconButton';
 import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
-import { AnimatePresence, motion } from 'motion/react';
+import { CollapseTransition } from '../../../shared/components/CollapseTransition';
 import {
   AlertCircle,
   Check,
@@ -150,34 +150,29 @@ export const ItemizedForm: React.FC<ItemizedFormProps> = ({
           </div>
         ) : (
           <div className="space-y-3">
-            <AnimatePresence initial={false}>
-              {items.map((item, idx) => {
-                const netPrice = Math.max(0, item.price - item.discount);
-                const assignedCount = item.assignedMemberIds.filter((id) =>
-                  members.some((m) => m.id === id)
-                ).length;
-                const allSelected =
-                  members.length > 0 &&
-                  members.every((m) => item.assignedMemberIds.includes(m.id));
-                const perPersonShare = assignedCount > 0 ? netPrice / assignedCount : 0;
+            {items.map((item, idx) => {
+              const netPrice = Math.max(0, item.price - item.discount);
+              const assignedCount = item.assignedMemberIds.filter((id) =>
+                members.some((m) => m.id === id)
+              ).length;
+              const allSelected =
+                members.length > 0 &&
+                members.every((m) => item.assignedMemberIds.includes(m.id));
+              const perPersonShare = assignedCount > 0 ? netPrice / assignedCount : 0;
 
-                const nameError = showValidation && !item.name.trim();
-                const priceError = showValidation && item.price <= 0;
-                const assignError = showValidation && assignedCount === 0;
+              const nameError = showValidation && !item.name.trim();
+              const priceError = showValidation && item.price <= 0;
+              const assignError = showValidation && assignedCount === 0;
 
-                return (
-                  <motion.article
-                    key={item.id}
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.98 }}
-                    transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                    className={`bg-white rounded-2xl p-5 border shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-3.5 ${
-                      nameError || priceError || assignError
-                        ? 'border-red-300'
-                        : 'border-zinc-200/80'
-                    }`}
-                  >
+              return (
+                <article
+                  key={item.id}
+                  className={`anim-enter-item bg-white rounded-2xl p-5 border shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-3.5 ${
+                    nameError || priceError || assignError
+                      ? 'border-red-300'
+                      : 'border-zinc-200/80'
+                  }`}
+                >
                   {/* Item Card Top Row */}
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
@@ -344,10 +339,9 @@ export const ItemizedForm: React.FC<ItemizedFormProps> = ({
                       </p>
                     )}
                   </div>
-                </motion.article>
+                </article>
               );
             })}
-            </AnimatePresence>
           </div>
         )}
 
@@ -526,92 +520,72 @@ export const ItemizedForm: React.FC<ItemizedFormProps> = ({
               </div>
 
               {/* Custom Components List */}
-              <AnimatePresence initial={false}>
-                {components.customComponents.map((comp) => (
-                  <motion.div
-                    key={comp.id}
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, height: 0 }}
-                    transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                    className="overflow-hidden"
-                  >
-                    <div className="mt-3 pt-3 px-0.5 pb-1 border-t border-zinc-100 space-y-2.5">
-                      <div className="flex items-center gap-2">
-                        <TextField
-                          fullWidth
-                          size="small"
-                          value={comp.label}
-                          onChange={(e) =>
-                            handleUpdateCustomComponent(comp.id, { label: e.target.value })
+              {components.customComponents.map((comp) => (
+                <div key={comp.id} className="anim-enter-item">
+                  <div className="mt-3 pt-3 px-0.5 pb-1 border-t border-zinc-100 space-y-2.5">
+                    <div className="flex items-center gap-2">
+                      <TextField
+                        fullWidth
+                        size="small"
+                        value={comp.label}
+                        onChange={(e) =>
+                          handleUpdateCustomComponent(comp.id, { label: e.target.value })
+                        }
+                        placeholder={t.splitCalculator.customComponentPlaceholder}
+                        slotProps={{
+                          htmlInput: {
+                            maxLength: 50,
+                            'aria-label': t.splitCalculator.customComponentPlaceholder,
+                          },
+                        }}
+                      />
+                      <div className="min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0">
+                        <Switch
+                          checked={comp.enabled}
+                          onChange={(_, enabled) =>
+                            handleUpdateCustomComponent(comp.id, { enabled })
                           }
-                          placeholder={t.splitCalculator.customComponentPlaceholder}
                           slotProps={{
-                            htmlInput: {
-                              maxLength: 50,
-                              'aria-label': t.splitCalculator.customComponentPlaceholder,
+                            input: {
+                              'aria-label': comp.label || t.splitCalculator.customComponentPlaceholder,
                             },
                           }}
                         />
-                        <div className="min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0">
-                          <Switch
-                            checked={comp.enabled}
-                            onChange={(_, enabled) =>
-                              handleUpdateCustomComponent(comp.id, { enabled })
-                            }
-                            slotProps={{
-                              input: {
-                                'aria-label': comp.label || t.splitCalculator.customComponentPlaceholder,
-                              },
-                            }}
-                          />
-                        </div>
-                        <IconButton
-                          onClick={() => handleRemoveCustomComponent(comp.id)}
-                          aria-label={t.common.delete}
-                          sx={{
-                            width: 40,
-                            height: 40,
-                            flexShrink: 0,
-                            borderRadius: '12px',
-                            color: '#A1A1AA',
-                            '&:hover': { color: '#DC2626', backgroundColor: '#FEF2F2' },
-                          }}
-                        >
-                          <X className="size-4" strokeWidth={2} />
-                        </IconButton>
                       </div>
-
-                      <AnimatePresence initial={false}>
-                        {comp.enabled && (
-                          <motion.div
-                            key={`custom-input-${comp.id}`}
-                            initial={{ height: 0, opacity: 0 }}
-                            animate={{ height: 'auto', opacity: 1 }}
-                            exit={{ height: 0, opacity: 0 }}
-                            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                            className="overflow-hidden"
-                          >
-                            <div className="p-1">
-                              <NominalInput
-                                id={`component-custom-${comp.id}`}
-                                value={comp.amount}
-                                onChange={(amount) =>
-                                  handleUpdateCustomComponent(comp.id, { amount })
-                                }
-                                ariaLabel={
-                                  comp.label || t.splitCalculator.customComponentPlaceholder
-                                }
-                                compact
-                              />
-                            </div>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
+                      <IconButton
+                        onClick={() => handleRemoveCustomComponent(comp.id)}
+                        aria-label={t.common.delete}
+                        sx={{
+                          width: 40,
+                          height: 40,
+                          flexShrink: 0,
+                          borderRadius: '12px',
+                          color: '#A1A1AA',
+                          '&:hover': { color: '#DC2626', backgroundColor: '#FEF2F2' },
+                        }}
+                      >
+                        <X className="size-4" strokeWidth={2} />
+                      </IconButton>
                     </div>
-                  </motion.div>
-                ))}
-              </AnimatePresence>
+
+                    <CollapseTransition open={comp.enabled}>
+                      <div className="p-1">
+                        <NominalInput
+                          id={`component-custom-${comp.id}`}
+                          value={comp.amount}
+                          onChange={(amount) =>
+                            handleUpdateCustomComponent(comp.id, { amount })
+                          }
+                          ariaLabel={
+                            comp.label || t.splitCalculator.customComponentPlaceholder
+                          }
+                          compact
+                        />
+                      </div>
+                    </CollapseTransition>
+                  </div>
+                </div>
+              ))}
 
               {/* Dashed Add Custom Component Button */}
               <button

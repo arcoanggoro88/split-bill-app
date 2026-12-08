@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { AlertCircle, CheckCircle2, ArrowRight } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
 import { useLanguage } from '../../../app/providers/LanguageProvider';
 import { FloatingActionDock } from '../../../shared/components/FloatingActionDock';
 import {
@@ -117,8 +116,13 @@ export const SplitCalculatorStep: React.FC<SplitCalculatorStepProps> = ({
         <div
           role="tablist"
           aria-label={t.splitCalculator.title}
-          className="bg-zinc-200/70 p-1 rounded-2xl grid grid-cols-2 gap-1"
+          className="relative bg-zinc-200/70 p-1 rounded-2xl grid grid-cols-2 gap-1"
         >
+          <span
+            aria-hidden="true"
+            data-position={bill.splitMode === 'equal' ? 'start' : 'end'}
+            className="anim-segment-thumb"
+          />
           {(['equal', 'itemized'] as SplitMode[]).map((mode) => {
             const active = bill.splitMode === mode;
             const label =
@@ -133,49 +137,34 @@ export const SplitCalculatorStep: React.FC<SplitCalculatorStepProps> = ({
                   onModeChange(mode);
                   setShowValidation(false);
                 }}
-                className={`relative min-h-[40px] rounded-xl text-sm font-semibold transition-colors duration-150 cursor-pointer ${
+                className={`relative z-10 min-h-[40px] rounded-xl text-sm font-semibold transition-colors duration-150 cursor-pointer ${
                   active ? 'text-zinc-900' : 'text-zinc-600 hover:text-zinc-900'
                 }`}
               >
-                {active && (
-                  <motion.span
-                    layoutId="split-mode-pill"
-                    transition={{ type: 'spring', stiffness: 480, damping: 36 }}
-                    className="absolute inset-0 rounded-xl bg-white shadow-[0_1px_2px_rgba(24,24,27,0.08)]"
-                  />
-                )}
-                <span className="relative z-10">{label}</span>
+                {label}
               </button>
             );
           })}
         </div>
 
         {/* Mode Content */}
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={bill.splitMode}
-            initial={{ y: 6, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: -6, opacity: 0 }}
-            transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
-          >
-            {bill.splitMode === 'equal' ? (
-              <EqualSplitView calculation={calculation} />
-            ) : (
-              <ItemizedForm
-                members={bill.members}
-                items={bill.items}
-                components={bill.components}
-                calculation={calculation}
-                showValidation={showValidation}
-                onAddItem={onAddItem}
-                onUpdateItem={onUpdateItem}
-                onRemoveItem={onRemoveItem}
-                onUpdateComponents={onUpdateComponents}
-              />
-            )}
-          </motion.div>
-        </AnimatePresence>
+        <div key={bill.splitMode} className="anim-fade-up">
+          {bill.splitMode === 'equal' ? (
+            <EqualSplitView calculation={calculation} />
+          ) : (
+            <ItemizedForm
+              members={bill.members}
+              items={bill.items}
+              components={bill.components}
+              calculation={calculation}
+              showValidation={showValidation}
+              onAddItem={onAddItem}
+              onUpdateItem={onUpdateItem}
+              onRemoveItem={onRemoveItem}
+              onUpdateComponents={onUpdateComponents}
+            />
+          )}
+        </div>
       </main>
 
       <FloatingActionDock

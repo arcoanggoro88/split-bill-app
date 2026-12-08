@@ -1,3 +1,5 @@
+"use client";
+
 import React, {
   createContext,
   useCallback,
@@ -320,7 +322,7 @@ export const DICTIONARY: Record<Language, Translations> = {
       computedTotalLabel: "Total Terhitung",
       referenceTotalLabel: "Total Referensi",
       modeEqual: "Bagi Rata",
-      modeItemized: "Per Item",
+      modeItemized: "Khusus",
       matchesReceipt: "Sesuai total struk",
       differenceOver: (amount) => `Lebih ${amount} dari struk`,
       differenceUnder: (amount) => `Kurang ${amount} dari struk`,
@@ -382,7 +384,7 @@ export const DICTIONARY: Record<Language, Translations> = {
       actionDownload: "Unduh PNG",
       actionNewBill: "Buat Baru",
       modeEqualLabel: "Bagi Rata",
-      modeItemizedLabel: "Rincian Per Item",
+      modeItemizedLabel: "Khusus",
       paymentInfoTitle: "Info Pembayaran",
       paymentCopied: "Info pembayaran disalin",
       paymentNumberCopied: "Nomor rekening / HP disalin",
@@ -430,7 +432,7 @@ export const DICTIONARY: Record<Language, Translations> = {
       dateLabel: "Tanggal",
       modeLabel: "Metode",
       modeEqual: "Bagi Rata",
-      modeItemized: "Rincian Per Item",
+      modeItemized: "Khusus",
       grandTotalLabel: "Total Tagihan",
       breakdownHeader: "RINCIAN PER ANGGOTA",
       equalShareNote: (count) => `Bagi rata (${count} orang)`,
@@ -545,7 +547,7 @@ export const DICTIONARY: Record<Language, Translations> = {
       computedTotalLabel: "Computed Total",
       referenceTotalLabel: "Receipt Ref",
       modeEqual: "Equal Split",
-      modeItemized: "Itemized Split",
+      modeItemized: "Custom Split",
       matchesReceipt: "Matches receipt total",
       differenceOver: (amount) => `Difference: +${amount}`,
       differenceUnder: (amount) => `Difference: -${amount}`,
@@ -610,7 +612,7 @@ export const DICTIONARY: Record<Language, Translations> = {
       actionDownload: "Download",
       actionNewBill: "New Bill",
       modeEqualLabel: "Equal Split",
-      modeItemizedLabel: "Itemized Split",
+      modeItemizedLabel: "Custom Split",
       paymentInfoTitle: "Payment Info",
       paymentCopied: "Payment info copied",
       paymentNumberCopied: "Account / phone number copied",
@@ -659,7 +661,7 @@ export const DICTIONARY: Record<Language, Translations> = {
       dateLabel: "Date",
       modeLabel: "Mode",
       modeEqual: "Equal Split",
-      modeItemized: "Itemized Split",
+      modeItemized: "Custom Split",
       grandTotalLabel: "Grand Total",
       breakdownHeader: "MEMBER BREAKDOWN",
       equalShareNote: (count) => `Equal split (${count} people)`,
@@ -686,6 +688,7 @@ interface LanguageContextValue {
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 function readInitialLanguage(): Language {
+  if (typeof window === "undefined") return "id";
   try {
     const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
     if (saved === "id" || saved === "en") {
@@ -700,10 +703,18 @@ function readInitialLanguage(): Language {
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const [language, setLanguageState] = useState<Language>(readInitialLanguage);
+  const [language, setLanguageState] = useState<Language>("id");
+
+  useEffect(() => {
+    const saved = readInitialLanguage();
+    if (saved !== "id") {
+      setLanguageState(saved);
+    }
+  }, []);
 
   const setLanguage = useCallback((lang: Language) => {
     setLanguageState(lang);
+    if (typeof window === "undefined") return;
     try {
       window.localStorage.setItem(LANG_STORAGE_KEY, lang);
     } catch {

@@ -1,4 +1,6 @@
-import { useCallback, useState } from 'react';
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
 
 export const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
 
@@ -9,6 +11,7 @@ export interface StoredTTLPayload<T> {
 }
 
 export function readStoredTTL<T>(key: string, now: number = Date.now()): T | null {
+  if (typeof window === 'undefined') return null;
   try {
     const raw = window.localStorage.getItem(key);
     if (!raw) return null;
@@ -46,6 +49,7 @@ export function writeStoredTTL<T>(
   ttlMs: number = TWENTY_FOUR_HOURS_MS,
   now: number = Date.now()
 ): void {
+  if (typeof window === 'undefined') return;
   try {
     const payload: StoredTTLPayload<T> = {
       data,
@@ -59,6 +63,7 @@ export function writeStoredTTL<T>(
 }
 
 export function clearStoredTTL(key: string): void {
+  if (typeof window === 'undefined') return;
   try {
     window.localStorage.removeItem(key);
   } catch {
@@ -80,16 +85,16 @@ export function useLocalStorageTTL<T>(
   reset: () => void;
   hasRestoredSession: boolean;
 } {
-  const [initialRead] = useState<{ value: T; restored: boolean }>(() => {
+  const [value, setInternalValue] = useState<T>(() => createInitialValue());
+  const [hasRestoredSession, setHasRestoredSession] = useState<boolean>(false);
+
+  useEffect(() => {
     const stored = readStoredTTL<T>(key);
     if (stored !== null) {
-      return { value: stored, restored: true };
+      setInternalValue(stored);
+      setHasRestoredSession(true);
     }
-    return { value: createInitialValue(), restored: false };
-  });
-
-  const [value, setInternalValue] = useState<T>(initialRead.value);
-  const [hasRestoredSession, setHasRestoredSession] = useState<boolean>(initialRead.restored);
+  }, [key]);
 
   const setValue = useCallback(
     (updater: T | ((prev: T) => T)) => {

@@ -1,7 +1,8 @@
+'use client';
+
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { StyledEngineProvider, ThemeProvider } from '@mui/material/styles';
+import { ThemeProvider } from '@mui/material/styles';
 import Snackbar from '@mui/material/Snackbar';
-import { AnimatePresence, MotionConfig } from 'motion/react';
 import { BillSetupStep } from '../features/bill-setup';
 import { MemberSelectStep } from '../features/member-select';
 import { calculateSplit, SplitCalculatorStep } from '../features/split-calculator';
@@ -241,43 +242,41 @@ const SplitzWorkflow: React.FC = () => {
           />
 
           <div className="flex-1 flex flex-col relative overflow-x-clip bg-[#FAF8F6]">
-            <AnimatePresence mode="popLayout" initial={false} custom={navDirection}>
-              <PageTransition key={bill.step} stepKey={bill.step}>
-                {bill.step === 1 && (
-                  <BillSetupStep
-                    bill={bill}
-                    onUpdate={handleUpdateBill}
-                    onNext={() => handleGoToStep(2)}
-                  />
-                )}
+            <PageTransition key={bill.step} stepKey={bill.step} direction={navDirection}>
+              {bill.step === 1 && (
+                <BillSetupStep
+                  bill={bill}
+                  onUpdate={handleUpdateBill}
+                  onNext={() => handleGoToStep(2)}
+                />
+              )}
 
-                {bill.step === 2 && (
-                  <MemberSelectStep
-                    bill={bill}
-                    onAddMember={handleAddMember}
-                    onRenameMember={handleRenameMember}
-                    onRemoveMember={handleRemoveMember}
-                    onBack={() => handleGoToStep(1)}
-                    onNext={() => handleGoToStep(3)}
-                  />
-                )}
+              {bill.step === 2 && (
+                <MemberSelectStep
+                  bill={bill}
+                  onAddMember={handleAddMember}
+                  onRenameMember={handleRenameMember}
+                  onRemoveMember={handleRemoveMember}
+                  onBack={() => handleGoToStep(1)}
+                  onNext={() => handleGoToStep(3)}
+                />
+              )}
 
-                {bill.step === 3 && (
-                  <SplitCalculatorStep
-                    bill={bill}
-                    calculation={calculation}
-                    onModeChange={handleModeChange}
-                    onAddItem={handleAddItem}
-                    onUpdateItem={handleUpdateItem}
-                    onRemoveItem={handleRemoveItem}
-                    onUpdateComponents={handleUpdateComponents}
-                    onBack={() => handleGoToStep(2)}
-                    onConfirm={handleConfirmBill}
-                    onShowToast={showToast}
-                  />
-                )}
-              </PageTransition>
-            </AnimatePresence>
+              {bill.step === 3 && (
+                <SplitCalculatorStep
+                  bill={bill}
+                  calculation={calculation}
+                  onModeChange={handleModeChange}
+                  onAddItem={handleAddItem}
+                  onUpdateItem={handleUpdateItem}
+                  onRemoveItem={handleRemoveItem}
+                  onUpdateComponents={handleUpdateComponents}
+                  onBack={() => handleGoToStep(2)}
+                  onConfirm={handleConfirmBill}
+                  onShowToast={showToast}
+                />
+              )}
+            </PageTransition>
           </div>
         </div>
       )}
@@ -295,15 +294,11 @@ const SplitzWorkflow: React.FC = () => {
 
 export const App: React.FC = () => {
   return (
-    <StyledEngineProvider enableCssLayer>
-      <ThemeProvider theme={splitzMuiTheme}>
-        <MotionConfig reducedMotion="user">
-          <LanguageProvider>
-            <SplitzWorkflow />
-          </LanguageProvider>
-        </MotionConfig>
-      </ThemeProvider>
-    </StyledEngineProvider>
+    <ThemeProvider theme={splitzMuiTheme}>
+      <LanguageProvider>
+        <SplitzWorkflow />
+      </LanguageProvider>
+    </ThemeProvider>
   );
 };
 

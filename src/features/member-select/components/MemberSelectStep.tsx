@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import TextField from '@mui/material/TextField';
-import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
   ArrowRight,
@@ -213,22 +212,17 @@ export const MemberSelectStep: React.FC<MemberSelectStepProps> = ({
             </div>
           ) : (
             <ul className="space-y-2">
-              <AnimatePresence initial={false}>
-                {bill.members.map((member) => {
-                  const isEditing = editingId === member.id;
-                  const initials = getMemberInitials(
-                    isEditing ? editingName || member.name : member.name
-                  );
+              {bill.members.map((member) => {
+                const isEditing = editingId === member.id;
+                const initials = getMemberInitials(
+                  isEditing ? editingName || member.name : member.name
+                );
 
-                  return (
-                    <motion.li
-                      key={member.id}
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, x: -16 }}
-                      transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                      className="bg-white rounded-2xl p-3 border border-zinc-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
-                    >
+                return (
+                  <li
+                    key={member.id}
+                    className="anim-enter-item bg-white rounded-2xl p-3 border border-zinc-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+                  >
                       {isEditing ? (
                         <div className="space-y-1.5">
                           <div className="flex items-center gap-2">
@@ -332,10 +326,9 @@ export const MemberSelectStep: React.FC<MemberSelectStepProps> = ({
                           </div>
                         </div>
                       )}
-                    </motion.li>
+                    </li>
                   );
                 })}
-              </AnimatePresence>
             </ul>
           )}
         </section>
