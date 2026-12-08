@@ -16,6 +16,8 @@ import {
 import { useLanguage } from "../../../app/providers/LanguageProvider";
 import { FloatingActionDock } from "../../../shared/components/FloatingActionDock";
 import {
+  deduplicatePaymentMethods,
+  formatAssignedBillsLabel,
   formatPaymentMethodTitle,
   getActivePaymentMethods,
   PaymentMethodIcon,
@@ -30,6 +32,7 @@ import {
   formatSignedRupiah,
 } from "../../../shared/utils/formatCurrency";
 import {
+  downloadSummaryPdf,
   downloadSummaryPng,
   shareSummaryPng,
 } from "../utils/exportSummaryImage";
@@ -65,7 +68,11 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
   const [copiedMethodId, setCopiedMethodId] = useState<string | null>(null);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
 
-  const activePaymentMethods = getActivePaymentMethods(session.paymentMethods);
+  const validBillIdSet = new Set(session.bills.map((b) => b.id));
+  const activePaymentMethods = deduplicatePaymentMethods(
+    getActivePaymentMethods(session.paymentMethods),
+    validBillIdSet,
+  );
   const trimmedPaymentNote = session.paymentInfo.trim();
   const hasPaymentSection =
     activePaymentMethods.length > 0 || trimmedPaymentNote.length > 0;
@@ -87,12 +94,6 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
     const text = formatMultiBillWhatsappText(session, summary, language);
     shareWhatsappSummary(text);
     onShowToast(t.summary.toastWhatsappCopied);
-  };
-
-  const handleCopyText = async () => {
-    const text = formatMultiBillWhatsappText(session, summary, language);
-    await copyTextToClipboard(text);
-    onShowToast(t.summary.toastTextCopied);
   };
 
   const handleSharePng = async () => {
@@ -129,6 +130,19 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
     }
   };
 
+  const handleDownloadPdf = async () => {
+    if (!receiptRef.current || isExporting) return;
+    setIsExporting(true);
+    try {
+      await downloadSummaryPdf(receiptRef.current, exportFileTitle);
+      onShowToast(t.summary.toastPdfDownloaded);
+    } catch {
+      onShowToast(t.summary.toastExportFailed);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   const handleCopyPaymentInfo = async () => {
     const lines: string[] = activePaymentMethods.map((dest) => {
       const title = formatPaymentMethodTitle(dest, {
@@ -137,7 +151,11 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
       });
       const acct = dest.accountNumber.trim();
       const holder = dest.accountHolder.trim();
-      const note = dest.note?.trim();
+      const note = formatAssignedBillsLabel(
+        dest,
+        session.bills,
+        t.billsList.billBadge,
+      );
       const details = [
         acct,
         holder ? `${t.summary.paymentHolderPrefix} ${holder}` : "",
@@ -187,11 +205,6 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
         billName={heroTitle}
         confirmedAt={session.confirmedAt}
         grandTotal={summary.grandTotal}
-        isExporting={isExporting}
-        onShareWhatsapp={handleShareWhatsapp}
-        onSharePng={handleSharePng}
-        onDownloadPng={handleDownloadPng}
-        onRequestNewBill={() => setResetDialogOpen(true)}
       />
 
       <main className="flex-1 px-4 pt-4 pb-28 space-y-5">
@@ -268,7 +281,11 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
                   });
                   const acct = dest.accountNumber.trim();
                   const holder = dest.accountHolder.trim();
-                  const note = dest.note?.trim();
+                  const note = formatAssignedBillsLabel(
+                    dest,
+                    session.bills,
+                    t.billsList.billBadge,
+                  );
                   const copyTarget = acct || holder || title;
                   const isCopied = copiedMethodId === dest.id;
 
@@ -675,9 +692,9 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = ({
         <ShareActionBar
           isExporting={isExporting}
           onShareWhatsapp={handleShareWhatsapp}
-          onCopyText={handleCopyText}
           onSharePng={handleSharePng}
           onDownloadPng={handleDownloadPng}
+          onDownloadPdf={handleDownloadPdf}
         />
       </main>
 

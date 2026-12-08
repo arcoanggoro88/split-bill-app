@@ -4,10 +4,11 @@ import React, { useState } from 'react';
 import Chip from '@mui/material/Chip';
 import IconButton from '@mui/material/IconButton';
 import TextField from '@mui/material/TextField';
-import { AlertCircle, ArrowRight, Plus, Trash2 } from 'lucide-react';
+import { AlertCircle, ArrowRight, Check, Plus, Receipt, Trash2 } from 'lucide-react';
 import { useLanguage } from '../../../app/providers/LanguageProvider';
 import { FloatingActionDock } from '../../../shared/components/FloatingActionDock';
 import {
+  deduplicatePaymentMethods,
   formatPaymentMethodTitle,
   isPaymentDestinationEmpty,
   isSinglePaymentDestinationValid,
@@ -23,6 +24,7 @@ import {
 } from '../../../shared/types/bill.types';
 
 interface PaymentSetupStepProps {
+  memberCount: number;
   bills: BillEntry[];
   paymentMethods: PaymentDestination[];
   onUpdatePaymentMethods: (methods: PaymentDestination[]) => void;
@@ -33,10 +35,12 @@ interface PaymentSetupStepProps {
 
 /**
  * Multi-recipient payment step.
- * Destination #1 is strictly required; any additional destinations are optional
- * (helpful when multiple bills/invoices have different recipients).
+ * - Destination #1 is strictly required; extra destinations are optional.
+ * - Maximum number of destinations is capped strictly to `memberCount` (min 1).
+ * - Replaces free-text bill note with a multi-select bill selector ("Untuk Tagihan").
  */
 export const PaymentSetupStep: React.FC<PaymentSetupStepProps> = ({
+  memberCount,
   bills,
   paymentMethods,
   onUpdatePaymentMethods,
@@ -47,11 +51,21 @@ export const PaymentSetupStep: React.FC<PaymentSetupStepProps> = ({
   const { t } = useLanguage();
   const [touched, setTouched] = useState(false);
 
-  // Always show at least 1 destination card (card #1 = required)
+  const maxDestinations = Math.max(1, memberCount);
+  const validBillIdSet = new Set(bills.map((b) => b.id));
+
+  // Always show at least 1 card (capped at memberCount)
   const displayedDestinations =
     paymentMethods.length > 0
-      ? paymentMethods
-      : [createEmptyPaymentDestination('pay-primary')];
+      ? paymentMethods.slice(0, maxDestinations)
+      : [
+          createEmptyPaymentDestination(
+            'pay-primary',
+            bills.map((b) => b.id)
+          ),
+        ];
+
+  const canAddMore = displayedDestinations.length < maxDestinations;
 
   const getProviderChipLabel = (provider: PaymentProvider, fallback: string) => {
     if (provider === 'bank_transfer') return t.billSetup.paymentProviderBankTransfer;
@@ -79,7 +93,59 @@ export const PaymentSetupStep: React.FC<PaymentSetupStepProps> = ({
     });
   };
 
+  const handleToggleBillForDestination = (destIndex: number, billId: string) => {
+    const target = displayedDestinations[destIndex];
+    if (!target) return;
+
+    const currentIds = (target.billIds ?? []).filter((id) => validBillIdSet.has(id));
+    const isCurrentlySelected = currentIds.includes(billId);
+
+    const next = displayedDestinations.map((dest, idx) => {
+      const cleanIds = (dest.billIds ?? []).filter((id) => validBillIdSet.has(id));
+      if (idx === destIndex) {
+        const updatedIds = isCurrentlySelected
+          ? cleanIds.filter((id) => id !== billId)
+          : [...cleanIds, billId];
+        return { ...dest, billIds: updatedIds, note: '' };
+      }
+      // Keep bill assignment unique across recipients when selecting ON on another card
+      if (!isCurrentlySelected && cleanIds.includes(billId)) {
+        return {
+          ...dest,
+          billIds: cleanIds.filter((id) => id !== billId),
+          note: '',
+        };
+      }
+      return dest;
+    });
+
+    commitDestinations(next);
+  };
+
+  const handleToggleAllBillsForDestination = (destIndex: number) => {
+    const target = displayedDestinations[destIndex];
+    if (!target) return;
+
+    const allIds = bills.map((b) => b.id);
+    const currentIds = (target.billIds ?? []).filter((id) => validBillIdSet.has(id));
+    const allSelected =
+      allIds.length > 0 && allIds.every((id) => currentIds.includes(id));
+
+    const next = displayedDestinations.map((dest, idx) => {
+      if (idx === destIndex) {
+        return { ...dest, billIds: allSelected ? [] : allIds, note: '' };
+      }
+      if (!allSelected) {
+        return { ...dest, billIds: [], note: '' };
+      }
+      return dest;
+    });
+
+    commitDestinations(next);
+  };
+
   const handleAddDestination = () => {
+    if (!canAddMore) return;
     commitDestinations([
       ...displayedDestinations,
       createEmptyPaymentDestination(),
@@ -91,6 +157,14 @@ export const PaymentSetupStep: React.FC<PaymentSetupStepProps> = ({
     commitDestinations(displayedDestinations.filter((_, idx) => idx !== index));
   };
 
+  const assignedAcrossDisplayed = new Set(
+    displayedDestinations.flatMap((d) =>
+      (d.billIds ?? []).filter((id) => validBillIdSet.has(id))
+    )
+  );
+  const hasUnassignedBills =
+    bills.length > 0 && bills.some((b) => !assignedAcrossDisplayed.has(b.id));
+
   const handleContinue = () => {
     setTouched(true);
 
@@ -100,20 +174,48 @@ export const PaymentSetupStep: React.FC<PaymentSetupStepProps> = ({
       return;
     }
 
+    const primaryBillIds = (primary.billIds ?? []).filter((id) =>
+      validBillIdSet.has(id)
+    );
+    if (bills.length > 0 && primaryBillIds.length === 0) {
+      onShowToast(t.paymentSetup.errorBillSelectionRequired);
+      return;
+    }
+
     const optionals = displayedDestinations.slice(1);
     for (const opt of optionals) {
-      if (!isPaymentDestinationEmpty(opt) && !isSinglePaymentDestinationValid(opt)) {
-        onShowToast(t.paymentSetup.errorIncompleteOptional);
-        return;
+      if (!isPaymentDestinationEmpty(opt)) {
+        if (!isSinglePaymentDestinationValid(opt)) {
+          onShowToast(t.paymentSetup.errorIncompleteOptional);
+          return;
+        }
+        const optBillIds = (opt.billIds ?? []).filter((id) =>
+          validBillIdSet.has(id)
+        );
+        if (bills.length > 0 && optBillIds.length === 0) {
+          onShowToast(t.paymentSetup.errorBillSelectionRequired);
+          return;
+        }
       }
     }
 
-    // Filter out untouched optional cards cleanly
-    const finalized = [
+    const nonEmpty = [
       primary,
       ...optionals.filter((opt) => !isPaymentDestinationEmpty(opt)),
     ];
-    commitDestinations(finalized);
+
+    const assignedAcrossFinal = new Set(
+      nonEmpty.flatMap((d) =>
+        (d.billIds ?? []).filter((id) => validBillIdSet.has(id))
+      )
+    );
+    if (bills.length > 0 && bills.some((b) => !assignedAcrossFinal.has(b.id))) {
+      onShowToast(t.paymentSetup.errorUnassignedBills);
+      return;
+    }
+
+    const deduplicated = deduplicatePaymentMethods(nonEmpty, validBillIdSet);
+    commitDestinations(deduplicated);
     onNext();
   };
 
@@ -143,12 +245,24 @@ export const PaymentSetupStep: React.FC<PaymentSetupStepProps> = ({
               ? t.billSetup.paymentAccountNumberLabel
               : t.billSetup.paymentPhoneNumberLabel;
 
+          const selectedBillIds = (dest.billIds ?? []).filter((id) =>
+            validBillIdSet.has(id)
+          );
+          const showBillsError =
+            validateThisCard && bills.length > 0 && selectedBillIds.length === 0;
+          const allBillsSelected =
+            bills.length > 0 &&
+            bills.every((b) => selectedBillIds.includes(b.id));
+
           return (
             <section
               key={dest.id}
               aria-label={t.paymentSetup.destinationBadge(index + 1)}
               className={`anim-enter-item bg-white rounded-2xl p-4 border shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-3 ${
-                showBankError || showCustomMethodError || showAccountError
+                showBankError ||
+                showCustomMethodError ||
+                showAccountError ||
+                showBillsError
                   ? 'border-red-300'
                   : 'border-zinc-200/80'
               }`}
@@ -381,68 +495,78 @@ export const PaymentSetupStep: React.FC<PaymentSetupStepProps> = ({
                     />
                   </div>
 
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <label
-                        htmlFor={`pay-note-${dest.id}`}
-                        className="text-xs font-semibold text-zinc-700"
-                      >
-                        {t.paymentSetup.noteLabel}
-                      </label>
-                      <span className="text-[10px] font-medium text-zinc-400 uppercase tracking-wide">
-                        {t.common.optional}
-                      </span>
-                    </div>
+                  {/* Multi-select Bill Selector ("Untuk Tagihan") */}
+                  {bills.length > 0 && (
+                    <div className="space-y-1.5 pt-1 border-t border-zinc-200/70">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <Receipt
+                            className="size-3.5 text-orange-600 shrink-0"
+                            strokeWidth={1.75}
+                          />
+                          <span className="text-xs font-semibold text-zinc-700">
+                            {t.paymentSetup.forBillsLabel}
+                          </span>
+                          <span className="text-[10px] font-semibold text-orange-600 uppercase tracking-wide">
+                            {t.common.required}
+                          </span>
+                        </div>
 
-                    {bills.length > 1 && (
-                      <div className="flex flex-wrap gap-1">
-                        {bills.map((b, billIdx) => {
-                          const tagLabel = `${t.billsList.billBadge(billIdx + 1)}: ${b.billName.trim()}`;
-                          const isTagged = (dest.note ?? '').trim() === tagLabel;
+                        {bills.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleAllBillsForDestination(index)}
+                            className={`min-h-[28px] px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                              allBillsSelected
+                                ? 'bg-orange-600 text-white border-orange-600'
+                                : 'bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-100'
+                            }`}
+                          >
+                            {allBillsSelected && (
+                              <Check className="size-3" strokeWidth={2.5} />
+                            )}
+                            <span>{t.splitCalculator.selectAll}</span>
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5">
+                        {bills.map((bill, billIdx) => {
+                          const isSelected = selectedBillIds.includes(bill.id);
+                          const label = `${t.billsList.billBadge(billIdx + 1)}: ${bill.billName.trim()}`;
                           return (
-                            <Chip
-                              key={b.id}
-                              label={tagLabel}
-                              size="small"
-                              clickable
-                              variant={isTagged ? 'filled' : 'outlined'}
-                              color={isTagged ? 'primary' : 'default'}
+                            <button
+                              key={bill.id}
+                              type="button"
+                              aria-pressed={isSelected}
                               onClick={() =>
-                                handleUpdateAt(index, {
-                                  note: isTagged ? '' : tagLabel,
-                                })
+                                handleToggleBillForDestination(index, bill.id)
                               }
-                              sx={{
-                                borderRadius: '8px',
-                                fontSize: '0.7rem',
-                                fontWeight: 600,
-                                backgroundColor: isTagged ? '#EA580C' : '#FFFFFF',
-                              }}
-                            />
+                              className={`min-h-[36px] px-2.5 py-1 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer ${
+                                isSelected
+                                  ? 'bg-orange-600 text-white border-orange-600'
+                                  : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-100'
+                              }`}
+                            >
+                              {isSelected && (
+                                <Check className="size-3.5 shrink-0" strokeWidth={2.5} />
+                              )}
+                              <span className="truncate max-w-[240px]">{label}</span>
+                            </button>
                           );
                         })}
                       </div>
-                    )}
-
-                    <TextField
-                      id={`pay-note-${dest.id}`}
-                      fullWidth
-                      size="small"
-                      value={dest.note ?? ''}
-                      onChange={(e) =>
-                        handleUpdateAt(index, { note: e.target.value })
-                      }
-                      placeholder={t.paymentSetup.notePlaceholder}
-                      slotProps={{
-                        htmlInput: {
-                          maxLength: 80,
-                          'aria-label': isPrimary
-                            ? t.paymentSetup.noteLabel
-                            : `${t.paymentSetup.noteLabel} ${index + 1}`,
-                        },
-                      }}
-                    />
-                  </div>
+                      {showBillsError && (
+                        <p
+                          role="alert"
+                          className="text-xs text-red-600 flex items-center gap-1.5 font-medium"
+                        >
+                          <AlertCircle className="size-3.5 shrink-0" strokeWidth={2} />
+                          <span>{t.paymentSetup.errorBillSelectionRequired}</span>
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -464,15 +588,30 @@ export const PaymentSetupStep: React.FC<PaymentSetupStepProps> = ({
           );
         })}
 
-        {/* Add Optional Extra Destination Button */}
-        <button
-          type="button"
-          onClick={handleAddDestination}
-          className="w-full min-h-[44px] py-2.5 rounded-xl border border-dashed border-orange-300 bg-orange-50/40 text-orange-600 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-orange-50 transition-colors cursor-pointer"
-        >
-          <Plus className="size-4" strokeWidth={2.25} />
-          <span>{t.paymentSetup.addDestinationButton}</span>
-        </button>
+        {touched && hasUnassignedBills && (
+          <p
+            role="alert"
+            className="rounded-2xl px-3.5 py-2.5 bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2 font-medium"
+          >
+            <AlertCircle className="size-4 text-red-600 shrink-0" strokeWidth={2} />
+            <span>{t.paymentSetup.errorUnassignedBills}</span>
+          </p>
+        )}
+
+        {/* Add Optional Extra Destination Button (strictly capped at memberCount) */}
+        {canAddMore && (
+          <button
+            type="button"
+            onClick={handleAddDestination}
+            className="w-full min-h-[44px] py-2.5 rounded-xl border border-dashed border-orange-300 bg-orange-50/40 text-orange-600 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-orange-50 transition-colors cursor-pointer"
+          >
+            <Plus className="size-4" strokeWidth={2.25} />
+            <span>
+              {t.paymentSetup.addDestinationButton} ({displayedDestinations.length}/
+              {maxDestinations})
+            </span>
+          </button>
+        )}
       </main>
 
       <FloatingActionDock

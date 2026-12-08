@@ -1,13 +1,13 @@
 import React from 'react';
-import { Copy, Download, MessageSquare, Share2 } from 'lucide-react';
+import { Download, FileText, MessageSquare, Share2 } from 'lucide-react';
 import { useLanguage } from '../../../app/providers/LanguageProvider';
 
 interface ShareActionBarProps {
   isExporting: boolean;
   onShareWhatsapp: () => void;
-  onCopyText: () => void;
   onSharePng: () => void;
   onDownloadPng: () => void;
+  onDownloadPdf: () => void;
 }
 
 /**
@@ -16,9 +16,9 @@ interface ShareActionBarProps {
 export const ShareActionBar: React.FC<ShareActionBarProps> = ({
   isExporting,
   onShareWhatsapp,
-  onCopyText,
   onSharePng,
   onDownloadPng,
+  onDownloadPdf,
 }) => {
   const { t } = useLanguage();
 
@@ -43,12 +43,12 @@ export const ShareActionBar: React.FC<ShareActionBarProps> = ({
           <span>{t.summary.btnShareWhatsapp}</span>
         </button>
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-3 gap-2">
           <button
             type="button"
             disabled={isExporting}
             onClick={onSharePng}
-            className="min-h-[44px] px-3 rounded-xl bg-orange-50 hover:bg-orange-100/80 text-orange-700 border border-orange-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+            className="min-h-[44px] px-2.5 rounded-xl bg-orange-50 hover:bg-orange-100/80 text-orange-700 border border-orange-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
           >
             <Share2 className="size-4 shrink-0" strokeWidth={2} />
             <span className="truncate">{t.summary.btnShareImage}</span>
@@ -58,21 +58,22 @@ export const ShareActionBar: React.FC<ShareActionBarProps> = ({
             type="button"
             disabled={isExporting}
             onClick={onDownloadPng}
-            className="min-h-[44px] px-3 rounded-xl bg-zinc-100 hover:bg-zinc-200/80 text-zinc-800 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+            className="min-h-[44px] px-2.5 rounded-xl bg-zinc-100 hover:bg-zinc-200/80 text-zinc-800 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
           >
             <Download className="size-4 shrink-0" strokeWidth={2} />
             <span className="truncate">{t.summary.btnDownloadImage}</span>
           </button>
-        </div>
 
-        <button
-          type="button"
-          onClick={onCopyText}
-          className="w-full min-h-[44px] px-4 rounded-xl bg-white hover:bg-zinc-50 text-zinc-700 border border-zinc-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-        >
-          <Copy className="size-4" strokeWidth={1.75} />
-          <span>{t.summary.btnCopyText}</span>
-        </button>
+          <button
+            type="button"
+            disabled={isExporting}
+            onClick={onDownloadPdf}
+            className="min-h-[44px] px-2.5 rounded-xl bg-white hover:bg-zinc-50 text-zinc-800 border border-zinc-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <FileText className="size-4 shrink-0 text-orange-600" strokeWidth={2} />
+            <span className="truncate">{t.summary.btnGeneratePdf}</span>
+          </button>
+        </div>
       </div>
     </section>
   );

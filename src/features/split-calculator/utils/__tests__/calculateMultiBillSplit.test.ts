@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { calculateMultiBillSplit } from '../calculateMultiBillSplit';
 import { formatMultiBillWhatsappText } from '../../../bill-summary/utils/formatWhatsappText';
+import { buildSingleImagePdf } from '../../../bill-summary/utils/exportSummaryImage';
+import {
+  deduplicatePaymentMethods,
+  formatAssignedBillsLabel,
+} from '../../../../shared/components/PaymentMethodIcon';
 import {
   BillEntry,
   DEFAULT_RECEIPT_COMPONENTS,
   Member,
+  PaymentDestination,
   SplitSessionState,
 } from '../../../../shared/types/bill.types';
 
@@ -167,5 +173,67 @@ describe('calculateMultiBillSplit & formatMultiBillWhatsappText', () => {
     expect(summary.memberSummaries[2].totalAmount).toBe(20_000);
     expect(summary.memberSummaries[2].billShares).toHaveLength(1);
     expect(summary.memberSummaries[2].billShares[0].billName).toBe('Coffee');
+  });
+
+  it('deduplicates identical payment methods, formats multi-select billIds, and builds valid PDF binary', () => {
+    const bills: BillEntry[] = [
+      {
+        id: 'b1',
+        billName: 'Ramen SSB',
+        referenceTotal: 50_000,
+        splitMode: 'equal',
+        items: [],
+        components: DEFAULT_RECEIPT_COMPONENTS,
+        createdAt: 1,
+      },
+      {
+        id: 'b2',
+        billName: 'Ramen SSB',
+        referenceTotal: 75_000,
+        splitMode: 'equal',
+        items: [],
+        components: DEFAULT_RECEIPT_COMPONENTS,
+        createdAt: 2,
+      },
+    ];
+
+    const rawMethods: PaymentDestination[] = [
+      {
+        id: 'p1',
+        provider: 'bank_transfer',
+        providerLabel: 'Mandiri',
+        accountNumber: '123123',
+        accountHolder: 'aba',
+        billIds: ['b1'],
+      },
+      {
+        id: 'p2',
+        provider: 'bank_transfer',
+        providerLabel: 'Mandiri',
+        accountNumber: '123123',
+        accountHolder: 'aba',
+        billIds: ['b2'],
+      },
+    ];
+
+    const deduped = deduplicatePaymentMethods(rawMethods, new Set(['b1', 'b2']));
+    expect(deduped).toHaveLength(1);
+    expect(deduped[0].billIds).toEqual(['b1', 'b2']);
+    expect(
+      formatAssignedBillsLabel(deduped[0], bills, (idx) => `Tagihan ${idx}`)
+    ).toBe('Tagihan 1: Ramen SSB, Tagihan 2: Ramen SSB');
+
+    // Minimal valid JPEG SOI + SOF0 + EOI bytes
+    const sampleJpeg = new Uint8Array([
+      0xff, 0xd8, 0xff, 0xc0, 0x00, 0x0b, 0x08, 0x02, 0x58, 0x01, 0x90, 0x03,
+      0xff, 0xd9,
+    ]);
+    const pdfBytes = buildSingleImagePdf(sampleJpeg, 800, 1200);
+    const pdfText = new TextDecoder().decode(pdfBytes);
+
+    expect(pdfText.startsWith('%PDF-1.4')).toBe(true);
+    expect(pdfText).toContain('/Filter /DCTDecode');
+    expect(pdfText).toContain('xref');
+    expect(pdfText.trimEnd().endsWith('%%EOF')).toBe(true);
   });
 });

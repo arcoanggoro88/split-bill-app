@@ -196,7 +196,7 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
       "Please complete at least 1 payment destination.",
     );
 
-    // Fill Destination 1 (Required): BCA
+    // Fill Destination 1 (Required): BCA (starts with both bills selected)
     const dest1 = screen.getByRole("region", { name: "Destination 1" });
     fireEvent.click(within(dest1).getByRole("button", { name: "BCA" }));
     fireEvent.change(within(dest1).getByLabelText("Account Number"), {
@@ -205,14 +205,48 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
     fireEvent.change(within(dest1).getByLabelText("Account Holder"), {
       target: { value: "Budi" },
     });
-    fireEvent.change(within(dest1).getByLabelText("Note / For Bill"), {
-      target: { value: "Bill 1" },
+    const dest1Bill1Btn = within(dest1).getByRole("button", {
+      name: /Bill 1: Toll & Fuel Split/i,
     });
+    const dest1Bill2Btn = within(dest1).getByRole("button", {
+      name: /Bill 2: Friday Pizza Night/i,
+    });
+    expect(dest1Bill2Btn).toHaveAttribute("aria-pressed", "true");
 
-    // Add Optional Destination 2: GoPay for different recipient
+    // Deselect both bills on Destination 1 -> required validation blocks submit
+    fireEvent.click(dest1Bill1Btn);
+    fireEvent.click(dest1Bill2Btn);
+    expect(dest1Bill1Btn).toHaveAttribute("aria-pressed", "false");
+    expect(dest1Bill2Btn).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(
-      screen.getByRole("button", { name: /Add Payment Destination/i }),
+      screen.getByRole("button", { name: /Confirm & View Summary/i }),
     );
+    expect(screen.getAllByRole("alert")[0]).toHaveTextContent(
+      "Select at least 1 bill for this payment destination.",
+    );
+
+    // Re-select Bill 1 only (Bill 2 unassigned) -> validation requires every bill covered
+    fireEvent.click(dest1Bill1Btn);
+    fireEvent.click(
+      screen.getByRole("button", { name: /Confirm & View Summary/i }),
+    );
+    expect(
+      screen.getAllByText(
+        "Every bill must be assigned to at least 1 payment destination.",
+      ).length,
+    ).toBeGreaterThanOrEqual(1);
+
+    // Add Optional Destination 2 (capped at 3 members: 1/3 -> now 2/3 still visible)
+    const addDestBtn = screen.getByRole("button", {
+      name: /Add Payment Destination \(1\/3\)/i,
+    });
+    fireEvent.click(addDestBtn);
+    expect(
+      screen.getByRole("button", {
+        name: /Add Payment Destination \(2\/3\)/i,
+      }),
+    ).toBeInTheDocument();
+
     const dest2 = screen.getByRole("region", { name: "Destination 2" });
     fireEvent.click(within(dest2).getByRole("button", { name: "GoPay" }));
     fireEvent.change(within(dest2).getByLabelText("Phone / Account 2"), {
@@ -221,9 +255,11 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
     fireEvent.change(within(dest2).getByLabelText("Account Holder 2"), {
       target: { value: "Citra" },
     });
-    fireEvent.change(within(dest2).getByLabelText("Note / For Bill 2"), {
-      target: { value: "Bill 2" },
-    });
+    fireEvent.click(
+      within(dest2).getByRole("button", {
+        name: /Bill 2: Friday Pizza Night/i,
+      }),
+    );
 
     // Confirm -> Summary Screen
     fireEvent.click(
@@ -241,15 +277,27 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
     expect(screen.getAllByText("Rp 77.333,33").length).toBeGreaterThanOrEqual(
       2,
     );
-    // Both recipients visible on Summary & PNG export card
+    // Both recipients visible on Summary & export card
     expect(screen.getAllByText(/1234567890/).length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText(/08123456789/).length).toBeGreaterThanOrEqual(2);
+
+    // ShareActionBar has Share | Download | PDF and zero "Copy Text" / "PNG" buttons
+    expect(screen.getByRole("button", { name: /^Share$/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /^Download$/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^PDF$/i })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Copy Text/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/PNG/i)).not.toBeInTheDocument();
 
     // Switch ID/EN live on Summary
     fireEvent.click(screen.getByRole("button", { name: "ID" }));
     expect(
       screen.getByRole("heading", { name: "Rincian Per Anggota" }),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/PNG/i)).not.toBeInTheDocument();
 
     // Reload persistence check
     expect(window.localStorage.getItem("splitz_active_bill_v1")).not.toBeNull();
@@ -274,7 +322,7 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
     ).toBeInTheDocument();
   });
 
-  it("allows leaving optional extra payment destinations blank and omits them cleanly on Summary", () => {
+  it("caps payment destinations to member count and deduplicates identical destinations across same-named bills", () => {
     render(<App />);
 
     fireEvent.click(screen.getByRole("button", { name: "EN" }));
@@ -291,35 +339,70 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: /Manual Entry/i }));
 
+    // Add Bill 1 ("Ramen SSB")
     fireEvent.change(screen.getByLabelText("Bill Name"), {
-      target: { value: "Coffee Run" },
+      target: { value: "Ramen SSB" },
     });
     fireEvent.change(screen.getByLabelText("Reference Total Amount"), {
-      target: { value: "90000" },
+      target: { value: "50000" },
     });
     fireEvent.click(screen.getByRole("button", { name: /Confirm Bill/i }));
+
+    // Add Bill 2 with the exact same name ("Ramen SSB")
+    fireEvent.click(screen.getByRole("button", { name: /^Create Bill$/i }));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: /Manual Entry/i,
+      }),
+    );
+    fireEvent.change(screen.getByLabelText("Bill Name"), {
+      target: { value: "Ramen SSB" },
+    });
+    fireEvent.change(screen.getByLabelText("Reference Total Amount"), {
+      target: { value: "75000" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Confirm Bill/i }));
+
+    // With 2 members, Add Payment Destination allows up to 2 destinations (hides after 2/2)
     fireEvent.click(
       screen.getByRole("button", { name: /Continue to Payment/i }),
     );
 
-    // Fill primary OVO destination, click Add Payment Destination, leave card 2 empty
     const dest1 = screen.getByRole("region", { name: "Destination 1" });
-    fireEvent.click(within(dest1).getByRole("button", { name: "OVO" }));
-    fireEvent.change(within(dest1).getByLabelText("Phone / Account"), {
-      target: { value: "08129998887" },
+    fireEvent.click(within(dest1).getByRole("button", { name: "Mandiri" }));
+    fireEvent.change(within(dest1).getByLabelText("Account Number"), {
+      target: { value: "123123" },
+    });
+    fireEvent.change(within(dest1).getByLabelText("Account Holder"), {
+      target: { value: "aba" },
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Add Payment Destination \(1\/2\)/i }),
+    );
+    expect(
+      screen.queryByRole("button", { name: /Add Payment Destination/i }),
+    ).not.toBeInTheDocument();
+    const dest2 = screen.getByRole("region", { name: "Destination 2" });
+    fireEvent.click(within(dest2).getByRole("button", { name: "Mandiri" }));
+    fireEvent.change(within(dest2).getByLabelText("Account Number 2"), {
+      target: { value: "123123" },
+    });
+    fireEvent.change(within(dest2).getByLabelText("Account Holder 2"), {
+      target: { value: "aba" },
     });
     fireEvent.click(
-      screen.getByRole("button", { name: /Add Payment Destination/i }),
+      within(dest2).getByRole("button", { name: /Bill 2: Ramen SSB/i }),
     );
 
     fireEvent.click(
       screen.getByRole("button", { name: /Confirm & View Summary/i }),
     );
 
+    // Identical payment account is deduplicated: 1 visible + 1 static export card = 2 matches total
+    expect(screen.getAllByText(/123123/)).toHaveLength(2);
     expect(
-      screen.getByRole("heading", { name: "Member Breakdown" }),
-    ).toBeInTheDocument();
-    expect(screen.getAllByText(/08129998887/).length).toBeGreaterThanOrEqual(2);
-    expect(screen.queryByText(/Bank Transfer/i)).not.toBeInTheDocument();
+      screen.getAllByText(/Bill 1: Ramen SSB, Bill 2: Ramen SSB/),
+    ).toHaveLength(2);
   });
 });

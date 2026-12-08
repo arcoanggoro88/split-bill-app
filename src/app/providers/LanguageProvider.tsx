@@ -94,10 +94,13 @@ export interface Translations {
     requiredBadge: string;
     optionalBadge: string;
     addDestinationButton: string;
+    forBillsLabel: string;
     noteLabel: string;
     notePlaceholder: string;
     errorAtLeastOneRequired: string;
     errorIncompleteOptional: string;
+    errorBillSelectionRequired: string;
+    errorUnassignedBills: string;
     ctaViewSummary: string;
   };
   billSetup: {
@@ -256,6 +259,7 @@ export interface Translations {
     btnCopyText: string;
     btnShareImage: string;
     btnDownloadImage: string;
+    btnGeneratePdf: string;
     btnDoneNewBill: string;
     editBillAria: string;
     toastWhatsappCopied: string;
@@ -263,6 +267,7 @@ export interface Translations {
     toastImageShared: string;
     toastImageDownloaded: string;
     toastImageFallbackDownload: string;
+    toastPdfDownloaded: string;
     toastExportFailed: string;
     resetDialogTitle: string;
     resetDialogDesc: string;
@@ -384,12 +389,17 @@ export const DICTIONARY: Record<Language, Translations> = {
       requiredBadge: "Wajib",
       optionalBadge: "Opsional",
       addDestinationButton: "Tambah Tujuan Pembayaran",
+      forBillsLabel: "Untuk Tagihan",
       noteLabel: "Catatan / Untuk Tagihan",
       notePlaceholder: "cth. Tagihan 1 (Makan Siang)",
       errorAtLeastOneRequired:
         "Minimal 1 tujuan pembayaran wajib diisi lengkap.",
       errorIncompleteOptional:
         "Lengkapi tujuan pembayaran ini atau hapus jika tidak diperlukan.",
+      errorBillSelectionRequired:
+        "Pilih minimal 1 tagihan untuk tujuan pembayaran ini.",
+      errorUnassignedBills:
+        "Setiap tagihan harus dipilih pada minimal 1 tujuan pembayaran.",
       ctaViewSummary: "Konfirmasi & Lihat Ringkasan",
     },
     billSetup: {
@@ -528,8 +538,8 @@ export const DICTIONARY: Record<Language, Translations> = {
     summary: {
       totalBillLabel: "Total Tagihan",
       actionWhatsapp: "WhatsApp",
-      actionSharePng: "Bagikan PNG",
-      actionDownload: "Unduh PNG",
+      actionSharePng: "Bagikan",
+      actionDownload: "Unduh",
       actionNewBill: "Buat Baru",
       modeEqualLabel: "Bagi Langsung",
       modeItemizedLabel: "Khusus",
@@ -558,20 +568,22 @@ export const DICTIONARY: Record<Language, Translations> = {
       grandTotalLabel: "Total Akhir",
       shareActionsTitle: "Bagikan Ringkasan",
       shareActionsDesc:
-        "Kirim teks rincian rapi ke WhatsApp atau simpan kartu struk PNG.",
+        "Kirim teks rincian rapi ke WhatsApp, bagikan gambar, unduh, atau simpan sebagai PDF.",
       btnShareWhatsapp: "Bagikan ke WhatsApp",
       btnCopyText: "Salin Teks",
-      btnShareImage: "Bagikan Gambar PNG",
-      btnDownloadImage: "Unduh Gambar PNG",
+      btnShareImage: "Bagikan",
+      btnDownloadImage: "Unduh",
+      btnGeneratePdf: "PDF",
       btnDoneNewBill: "Selesai / Buat Tagihan Baru",
       editBillAria: "Kembali ubah tagihan",
       toastWhatsappCopied: "Teks rincian disalin & membuka WhatsApp",
       toastTextCopied: "Teks rincian berhasil disalin",
-      toastImageShared: "Gambar struk PNG siap dibagikan",
-      toastImageDownloaded: "Gambar struk PNG berhasil diunduh",
+      toastImageShared: "Gambar struk siap dibagikan",
+      toastImageDownloaded: "Gambar struk berhasil diunduh",
       toastImageFallbackDownload:
-        "Browser tidak mendukung berbagi file; PNG diunduh ke perangkat",
-      toastExportFailed: "Gagal membuat gambar PNG. Silakan coba lagi.",
+        "Browser tidak mendukung berbagi file; gambar diunduh ke perangkat",
+      toastPdfDownloaded: "Struk PDF berhasil diunduh",
+      toastExportFailed: "Gagal membuat file struk. Silakan coba lagi.",
       resetDialogTitle: "Buat Tagihan Baru?",
       resetDialogDesc:
         "Data tagihan aktif ini akan langsung dihapus dari penyimpanan perangkat dan kembali ke halaman awal.",
@@ -629,7 +641,7 @@ export const DICTIONARY: Record<Language, Translations> = {
       stepOf: (current, total) => `Step ${current} of ${total}`,
     },
     home: {
-      headline: "Tidying bill, zero effort.",
+      headline: "Tidy bill, zero drama.",
       subtitle:
         "Set your members, create one or multiple bills, and share itemized totals with payment details in seconds.",
       ctaCreateBill: "Create Bill",
@@ -688,12 +700,17 @@ export const DICTIONARY: Record<Language, Translations> = {
       requiredBadge: "Required",
       optionalBadge: "Optional",
       addDestinationButton: "Add Payment Destination",
+      forBillsLabel: "For Bills",
       noteLabel: "Note / For Bill",
       notePlaceholder: "e.g. Bill 1 (Lunch)",
       errorAtLeastOneRequired:
         "Please complete at least 1 payment destination.",
       errorIncompleteOptional:
         "Complete this optional destination or remove it.",
+      errorBillSelectionRequired:
+        "Select at least 1 bill for this payment destination.",
+      errorUnassignedBills:
+        "Every bill must be assigned to at least 1 payment destination.",
       ctaViewSummary: "Confirm & View Summary",
     },
     billSetup: {
@@ -837,7 +854,7 @@ export const DICTIONARY: Record<Language, Translations> = {
     summary: {
       totalBillLabel: "Grand Total",
       actionWhatsapp: "WhatsApp",
-      actionSharePng: "Share PNG",
+      actionSharePng: "Share",
       actionDownload: "Download",
       actionNewBill: "New Bill",
       modeEqualLabel: "Quick Split",
@@ -868,20 +885,22 @@ export const DICTIONARY: Record<Language, Translations> = {
       grandTotalLabel: "Grand Total",
       shareActionsTitle: "Share Summary",
       shareActionsDesc:
-        "Send a clean plain-text breakdown on WhatsApp or export a PNG receipt.",
+        "Send a clean breakdown on WhatsApp, share or download image, or export as PDF.",
       btnShareWhatsapp: "Share WhatsApp Text",
       btnCopyText: "Copy Text",
-      btnShareImage: "Share PNG Image",
-      btnDownloadImage: "Download PNG Image",
+      btnShareImage: "Share",
+      btnDownloadImage: "Download",
+      btnGeneratePdf: "PDF",
       btnDoneNewBill: "Done / Create New Bill",
       editBillAria: "Go back to edit bill",
       toastWhatsappCopied: "Summary copied & opening WhatsApp",
       toastTextCopied: "Summary text copied to clipboard",
-      toastImageShared: "PNG receipt ready to share",
-      toastImageDownloaded: "PNG receipt downloaded",
+      toastImageShared: "Receipt image ready to share",
+      toastImageDownloaded: "Receipt image downloaded",
       toastImageFallbackDownload:
-        "Browser does not support file sharing; PNG downloaded instead",
-      toastExportFailed: "Could not generate PNG image. Please try again.",
+        "Browser does not support file sharing; image downloaded instead",
+      toastPdfDownloaded: "PDF receipt downloaded",
+      toastExportFailed: "Could not generate receipt file. Please try again.",
       resetDialogTitle: "Start a New Bill?",
       resetDialogDesc:
         "This immediately clears the current bill from device storage and returns to the Home screen.",

@@ -1,6 +1,6 @@
 import React from 'react';
 import { CreditCard, Landmark } from 'lucide-react';
-import { PaymentDestination, PaymentProvider } from '../types/bill.types';
+import { BillEntry, PaymentDestination, PaymentProvider } from '../types/bill.types';
 
 export interface PaymentProviderMeta {
   id: PaymentProvider;
@@ -230,15 +230,90 @@ export function isSinglePaymentDestinationValid(
 }
 
 /**
- * Checks whether an optional payment destination slot has zero user-entered text.
+ * Checks whether an optional payment destination slot has zero user-entered text
+ * and zero bill selections.
  */
 export function isPaymentDestinationEmpty(dest: PaymentDestination): boolean {
   return (
     dest.accountNumber.trim().length === 0 &&
     dest.providerLabel.trim().length === 0 &&
     dest.accountHolder.trim().length === 0 &&
+    (dest.billIds?.length ?? 0) === 0 &&
     (dest.note ?? '').trim().length === 0
   );
+}
+
+/**
+ * Formats selected bills on a payment destination into readable badges
+ * (e.g. "Tagihan 1: Makan Siang, Tagihan 2: Kopi"), preserving bill order.
+ * Falls back to legacy `dest.note` when no structured `billIds` are present.
+ */
+export function formatAssignedBillsLabel(
+  dest: PaymentDestination,
+  bills: BillEntry[],
+  formatBillBadge: (idx: number) => string
+): string {
+  const selectedIds = new Set(dest.billIds ?? []);
+  if (selectedIds.size > 0 && bills.length > 0) {
+    const labels: string[] = [];
+    bills.forEach((bill, idx) => {
+      if (selectedIds.has(bill.id)) {
+        const name = bill.billName.trim();
+        labels.push(
+          name ? `${formatBillBadge(idx + 1)}: ${name}` : formatBillBadge(idx + 1)
+        );
+      }
+    });
+    if (labels.length > 0) {
+      return labels.join(', ');
+    }
+  }
+  return (dest.note ?? '').trim();
+}
+
+/**
+ * Merges identical payment destinations (same provider, bank/custom label,
+ * account number, and account holder) while unioning their `billIds` cleanly.
+ */
+export function deduplicatePaymentMethods(
+  methods: PaymentDestination[],
+  validBillIds?: Set<string>
+): PaymentDestination[] {
+  const mergedMap = new Map<string, PaymentDestination>();
+
+  for (const dest of methods) {
+    const key = [
+      dest.provider,
+      dest.providerLabel.trim().toLowerCase(),
+      dest.accountNumber.trim().toLowerCase(),
+      dest.accountHolder.trim().toLowerCase(),
+    ].join('|');
+
+    const filteredBillIds = (dest.billIds ?? []).filter((id) =>
+      validBillIds ? validBillIds.has(id) : true
+    );
+
+    const existing = mergedMap.get(key);
+    if (!existing) {
+      mergedMap.set(key, {
+        ...dest,
+        billIds: Array.from(new Set(filteredBillIds)),
+      });
+    } else {
+      const mergedBillIds = Array.from(
+        new Set([...(existing.billIds ?? []), ...filteredBillIds])
+      );
+      const mergedNote =
+        (existing.note ?? '').trim() || (dest.note ?? '').trim();
+      mergedMap.set(key, {
+        ...existing,
+        billIds: mergedBillIds,
+        note: mergedNote,
+      });
+    }
+  }
+
+  return Array.from(mergedMap.values());
 }
 
 export function getValidPaymentMethods(

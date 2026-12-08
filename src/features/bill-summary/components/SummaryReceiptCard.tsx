@@ -1,6 +1,8 @@
 import { forwardRef } from 'react';
 import { useLanguage } from '../../../app/providers/LanguageProvider';
 import {
+  deduplicatePaymentMethods,
+  formatAssignedBillsLabel,
   formatPaymentMethodTitle,
   getActivePaymentMethods,
   PaymentMethodIcon,
@@ -30,7 +32,11 @@ export const SummaryReceiptCard = forwardRef<HTMLDivElement, SummaryReceiptCardP
   ({ session, summary }, ref) => {
     const { language, t } = useLanguage();
     const dateText = formatBillDate(session.confirmedAt, language);
-    const activePaymentMethods = getActivePaymentMethods(session.paymentMethods);
+    const validBillIdSet = new Set(session.bills.map((b) => b.id));
+    const activePaymentMethods = deduplicatePaymentMethods(
+      getActivePaymentMethods(session.paymentMethods),
+      validBillIdSet
+    );
     const trimmedPaymentNote = session.paymentInfo.trim();
     const hasPaymentSection =
       activePaymentMethods.length > 0 || trimmedPaymentNote.length > 0;
@@ -344,7 +350,11 @@ export const SummaryReceiptCard = forwardRef<HTMLDivElement, SummaryReceiptCardP
                       });
                       const acct = dest.accountNumber.trim();
                       const holder = dest.accountHolder.trim();
-                      const note = dest.note?.trim();
+                      const note = formatAssignedBillsLabel(
+                        dest,
+                        session.bills,
+                        t.billsList.billBadge
+                      );
 
                       return (
                         <div key={dest.id} className="flex items-start gap-2">

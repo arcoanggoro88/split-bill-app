@@ -27,6 +27,7 @@ export interface PaymentDestination {
   providerLabel: string;
   accountNumber: string;
   accountHolder: string;
+  billIds?: string[];
   note?: string;
 }
 
@@ -232,13 +233,17 @@ export function createEmptyBillEntry(
   };
 }
 
-export function createEmptyPaymentDestination(id?: string): PaymentDestination {
+export function createEmptyPaymentDestination(
+  id?: string,
+  defaultBillIds?: string[]
+): PaymentDestination {
   return {
     id: id ?? `pay-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     provider: 'bank_transfer',
     providerLabel: '',
     accountNumber: '',
     accountHolder: '',
+    billIds: defaultBillIds ? [...defaultBillIds] : [],
     note: '',
   };
 }

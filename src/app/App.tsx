@@ -195,9 +195,13 @@ const SplitzWorkflow: React.FC = () => {
     (id: string) => {
       setSession((prev) => {
         const base = isValidSessionShape(prev) ? prev : createInitialSessionState();
+        const nextMembers = base.members.filter((m) => m.id !== id);
+        const maxDest = Math.max(1, nextMembers.length);
+
         return {
           ...base,
-          members: base.members.filter((m) => m.id !== id),
+          members: nextMembers,
+          paymentMethods: base.paymentMethods.slice(0, maxDest),
           bills: base.bills.map((bill) => ({
             ...bill,
             assignedMemberIds: bill.assignedMemberIds?.filter((mid) => mid !== id),
@@ -251,9 +255,16 @@ const SplitzWorkflow: React.FC = () => {
     (billId: string) => {
       setSession((prev) => {
         const base = isValidSessionShape(prev) ? prev : createInitialSessionState();
+        const nextBills = base.bills.filter((b) => b.id !== billId);
+        const nextPaymentMethods = base.paymentMethods.map((dest) => ({
+          ...dest,
+          billIds: dest.billIds?.filter((id) => id !== billId),
+        }));
+
         return {
           ...base,
-          bills: base.bills.filter((b) => b.id !== billId),
+          bills: nextBills,
+          paymentMethods: nextPaymentMethods,
         };
       });
       showToast(t.billsList.billDeletedToast);
@@ -541,6 +552,7 @@ const SplitzWorkflow: React.FC = () => {
 
               {session.screen === 'payment' && (
                 <PaymentSetupStep
+                  memberCount={session.members.length}
                   bills={session.bills}
                   paymentMethods={session.paymentMethods}
                   onUpdatePaymentMethods={handleUpdatePaymentMethods}

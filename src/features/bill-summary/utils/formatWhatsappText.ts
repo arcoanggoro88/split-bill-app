@@ -1,5 +1,7 @@
 import { DICTIONARY } from '../../../app/providers/LanguageProvider';
 import {
+  deduplicatePaymentMethods,
+  formatAssignedBillsLabel,
   formatPaymentMethodTitle,
   getActivePaymentMethods,
   getValidPaymentMethods,
@@ -145,7 +147,11 @@ export function formatMultiBillWhatsappText(
   const dict = DICTIONARY[language];
   const wa = dict.whatsapp;
   const dateText = formatBillDate(session.confirmedAt, language);
-  const validDestinations = getValidPaymentMethods(session.paymentMethods);
+  const validBillIdSet = new Set(session.bills.map((b) => b.id));
+  const validDestinations = deduplicatePaymentMethods(
+    getValidPaymentMethods(session.paymentMethods),
+    validBillIdSet
+  );
   const trimmedPayment = session.paymentInfo.trim();
 
   if (summary.billResults.length === 1) {
@@ -156,7 +162,11 @@ export function formatMultiBillWhatsappText(
       referenceTotal: single.bill.referenceTotal,
       paymentInfo: session.paymentInfo,
       paymentMethods: validDestinations.map((dest) => {
-        const note = dest.note?.trim();
+        const note = formatAssignedBillsLabel(
+          dest,
+          session.bills,
+          dict.billsList.billBadge
+        );
         return {
           ...dest,
           accountHolder:
@@ -246,7 +256,11 @@ export function formatMultiBillWhatsappText(
       });
       const acct = dest.accountNumber.trim();
       const holder = dest.accountHolder.trim();
-      const note = dest.note?.trim();
+      const note = formatAssignedBillsLabel(
+        dest,
+        session.bills,
+        dict.billsList.billBadge
+      );
       const holderSuffix = holder ? ` (${dict.summary.paymentHolderPrefix} ${holder})` : '';
       const noteSuffix = note ? ` [${note}]` : '';
 
