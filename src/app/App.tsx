@@ -1,23 +1,27 @@
-'use client';
+"use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ThemeProvider } from '@mui/material/styles';
-import Snackbar from '@mui/material/Snackbar';
-import { HomeScreen } from '../features/home';
-import { MemberSelectStep } from '../features/member-select';
-import { BillsListStep } from '../features/bills-list';
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { ThemeProvider } from "@mui/material/styles";
+import Snackbar from "@mui/material/Snackbar";
+import { HomeScreen } from "../features/home";
+import { MemberSelectStep } from "../features/member-select";
+import { BillsListStep } from "../features/bills-list";
+import { ScanReceiptStep } from "../features/scan-receipt";
 import {
   calculateMultiBillSplit,
   calculateSplit,
   SplitCalculatorStep,
-} from '../features/split-calculator';
-import { PaymentSetupStep } from '../features/payment-setup';
-import { BillSummaryStep } from '../features/bill-summary';
-import { MobileShell } from '../shared/components/MobileShell';
-import { PageTransition } from '../shared/components/PageTransition';
-import { isPaymentDestinationValid } from '../shared/components/PaymentMethodIcon';
-import { WizardHeader } from '../shared/components/WizardHeader';
-import { TWENTY_FOUR_HOURS_MS, useLocalStorageTTL } from '../shared/hooks/useLocalStorageTTL';
+} from "../features/split-calculator";
+import { PaymentSetupStep } from "../features/payment-setup";
+import { BillSummaryStep } from "../features/bill-summary";
+import { MobileShell } from "../shared/components/MobileShell";
+import { PageTransition } from "../shared/components/PageTransition";
+import { isPaymentDestinationValid } from "../shared/components/PaymentMethodIcon";
+import { WizardHeader } from "../shared/components/WizardHeader";
+import {
+  TWENTY_FOUR_HOURS_MS,
+  useLocalStorageTTL,
+} from "../shared/hooks/useLocalStorageTTL";
 import {
   AppScreen,
   BillEntry,
@@ -28,26 +32,34 @@ import {
   ReceiptComponents,
   SplitMode,
   SplitSessionState,
-} from '../shared/types/bill.types';
-import { formatRupiah } from '../shared/utils/formatCurrency';
-import { LanguageProvider, useLanguage } from './providers/LanguageProvider';
-import { splitzMuiTheme } from './theme';
+} from "../shared/types/bill.types";
+import { formatRupiah } from "../shared/utils/formatCurrency";
+import { LanguageProvider, useLanguage } from "./providers/LanguageProvider";
+import { splitzMuiTheme } from "./theme";
+import { checkScanAvailability, extractReceiptData } from "../shared/utils/ai";
+import {
+  DEFAULT_SCAN_LIMIT_COOLDOWN_MS,
+  isQuotaOrRateLimitError,
+} from "../shared/utils/aiError";
+import { buildDraftFromExtractedReceipt } from "../shared/utils/receiptMapper";
 
-const BILL_STORAGE_KEY = 'splitz_active_bill_v1';
+const BILL_STORAGE_KEY = "splitz_active_bill_v1";
+const SCAN_LIMIT_STORAGE_KEY = "splitz_scan_limit_until_v1";
 
 const SCREEN_ORDER: Record<AppScreen, number> = {
   home: 0,
   members: 1,
   bills: 2,
-  'bill-editor': 3,
-  payment: 4,
-  summary: 5,
+  "scan-receipt": 3,
+  "bill-editor": 4,
+  payment: 5,
+  summary: 6,
 };
 
 function createEmptyItem(): BillItem {
   return {
     id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    name: '',
+    name: "",
     price: 0,
     discount: 0,
     assignedMemberIds: [],
@@ -55,10 +67,10 @@ function createEmptyItem(): BillItem {
 }
 
 function isValidSessionShape(raw: unknown): raw is SplitSessionState {
-  if (!raw || typeof raw !== 'object') return false;
+  if (!raw || typeof raw !== "object") return false;
   const candidate = raw as Partial<SplitSessionState>;
   return (
-    typeof candidate.screen === 'string' &&
+    typeof candidate.screen === "string" &&
     Array.isArray(candidate.members) &&
     Array.isArray(candidate.bills) &&
     Array.isArray(candidate.paymentMethods)
@@ -74,39 +86,123 @@ const SplitzWorkflow: React.FC = () => {
   } = useLocalStorageTTL<SplitSessionState>(
     BILL_STORAGE_KEY,
     createInitialSessionState,
-    TWENTY_FOUR_HOURS_MS
+    TWENTY_FOUR_HOURS_MS,
   );
 
   // Guard against legacy single-bill localStorage payloads
   const session = useMemo<SplitSessionState>(
-    () => (isValidSessionShape(rawSession) ? rawSession : createInitialSessionState()),
-    [rawSession]
+    () =>
+      isValidSessionShape(rawSession)
+        ? rawSession
+        : createInitialSessionState(),
+    [rawSession],
   );
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [billAlert, setBillAlert] = useState<string | null>(null);
   const [navDirection, setNavDirection] = useState<1 | -1>(1);
+  const [scannedReceiptImage, setScannedReceiptImage] = useState<string | null>(
+    null,
+  );
+  const [isAnalyzingReceipt, setIsAnalyzingReceipt] = useState(false);
+  const [scanLimitUntil, setScanLimitUntil] = useState<number | null>(null);
 
   const showToast = useCallback((message: string) => {
     setToastMessage(message);
   }, []);
 
+  const activateScanLimitCooldown = useCallback((retryAfterMs?: number) => {
+    const durationMs =
+      retryAfterMs && retryAfterMs > 0
+        ? retryAfterMs
+        : DEFAULT_SCAN_LIMIT_COOLDOWN_MS;
+    const until = Date.now() + durationMs;
+    setScanLimitUntil((prev) => (prev && prev > until ? prev : until));
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(SCAN_LIMIT_STORAGE_KEY, String(until));
+      } catch {
+        // ignore storage quota errors
+      }
+    }
+  }, []);
+
+  // Hydrate persisted API cooldown after client mount to avoid SSR hydration mismatch
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'auto' });
+    if (typeof window === "undefined") return;
+    try {
+      const raw = window.localStorage.getItem(SCAN_LIMIT_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = Number(raw);
+      if (Number.isFinite(parsed) && parsed > Date.now()) {
+        setScanLimitUntil(parsed);
+      } else {
+        window.localStorage.removeItem(SCAN_LIMIT_STORAGE_KEY);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  // Auto-clear scan cooldown once timer expires
+  useEffect(() => {
+    if (scanLimitUntil === null) return;
+    const remainingMs = scanLimitUntil - Date.now();
+    if (remainingMs <= 0) {
+      setScanLimitUntil(null);
+      if (typeof window !== "undefined") {
+        window.localStorage.removeItem(SCAN_LIMIT_STORAGE_KEY);
+      }
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      setScanLimitUntil(null);
+      window.localStorage.removeItem(SCAN_LIMIT_STORAGE_KEY);
+    }, remainingMs);
+
+    return () => window.clearTimeout(timer);
+  }, [scanLimitUntil]);
+
+  const isScanLimitReached =
+    scanLimitUntil !== null && scanLimitUntil > Date.now();
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "auto" });
     }
   }, [session.screen]);
+
+  // Sync server-side API rate-limit status when entering the bills selection screen
+  useEffect(() => {
+    if (session.screen !== "bills") return;
+    let cancelled = false;
+    checkScanAvailability()
+      .then((status) => {
+        if (!cancelled && !status.available) {
+          activateScanLimitCooldown(status.retryAfterMs);
+        }
+      })
+      .catch(() => {
+        // Keep current client availability state if availability probe fails
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session.screen, activateScanLimitCooldown]);
 
   const navigateTo = useCallback(
     (nextScreen: AppScreen, patch?: Partial<SplitSessionState>) => {
       setNavDirection(
-        SCREEN_ORDER[nextScreen] >= SCREEN_ORDER[session.screen] ? 1 : -1
+        SCREEN_ORDER[nextScreen] >= SCREEN_ORDER[session.screen] ? 1 : -1,
       );
-      if (nextScreen !== 'bills') {
+      if (nextScreen !== "bills") {
         setBillAlert(null);
       }
       setSession((prev) => {
-        const base = isValidSessionShape(prev) ? prev : createInitialSessionState();
+        const base = isValidSessionShape(prev)
+          ? prev
+          : createInitialSessionState();
         return {
           ...base,
           ...patch,
@@ -114,15 +210,15 @@ const SplitzWorkflow: React.FC = () => {
         };
       });
     },
-    [session.screen, setSession]
+    [session.screen, setSession],
   );
 
   const multiBillSummary = useMemo(
     () => calculateMultiBillSplit(session.members, session.bills),
-    [session.members, session.bills]
+    [session.members, session.bills],
   );
 
-  const activeDraft = session.activeDraft ?? createEmptyBillEntry('draft');
+  const activeDraft = session.activeDraft ?? createEmptyBillEntry("draft");
 
   const draftCalculation = useMemo(
     () =>
@@ -141,7 +237,7 @@ const SplitzWorkflow: React.FC = () => {
       activeDraft.items,
       activeDraft.components,
       session.members,
-    ]
+    ],
   );
 
   const maxReachableStep = useMemo<number>(() => {
@@ -153,14 +249,18 @@ const SplitzWorkflow: React.FC = () => {
   const handleHeaderStepSelect = useCallback(
     (step: 1 | 2 | 3) => {
       if (step === 1) {
-        navigateTo('members');
+        navigateTo("members");
       } else if (step === 2 && session.members.length >= 2) {
-        navigateTo('bills');
-      } else if (step === 3 && session.members.length >= 2 && session.bills.length >= 1) {
-        navigateTo('payment');
+        navigateTo("bills");
+      } else if (
+        step === 3 &&
+        session.members.length >= 2 &&
+        session.bills.length >= 1
+      ) {
+        navigateTo("payment");
       }
     },
-    [navigateTo, session.members.length, session.bills.length]
+    [navigateTo, session.members.length, session.bills.length],
   );
 
   // Member actions
@@ -168,33 +268,39 @@ const SplitzWorkflow: React.FC = () => {
     (name: string) => {
       const id = `member-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       setSession((prev) => {
-        const base = isValidSessionShape(prev) ? prev : createInitialSessionState();
+        const base = isValidSessionShape(prev)
+          ? prev
+          : createInitialSessionState();
         return {
           ...base,
           members: [...base.members, { id, name }],
         };
       });
     },
-    [setSession]
+    [setSession],
   );
 
   const handleRenameMember = useCallback(
     (id: string, name: string) => {
       setSession((prev) => {
-        const base = isValidSessionShape(prev) ? prev : createInitialSessionState();
+        const base = isValidSessionShape(prev)
+          ? prev
+          : createInitialSessionState();
         return {
           ...base,
           members: base.members.map((m) => (m.id === id ? { ...m, name } : m)),
         };
       });
     },
-    [setSession]
+    [setSession],
   );
 
   const handleRemoveMember = useCallback(
     (id: string) => {
       setSession((prev) => {
-        const base = isValidSessionShape(prev) ? prev : createInitialSessionState();
+        const base = isValidSessionShape(prev)
+          ? prev
+          : createInitialSessionState();
         const nextMembers = base.members.filter((m) => m.id !== id);
         const maxDest = Math.max(1, nextMembers.length);
 
@@ -204,57 +310,129 @@ const SplitzWorkflow: React.FC = () => {
           paymentMethods: base.paymentMethods.slice(0, maxDest),
           bills: base.bills.map((bill) => ({
             ...bill,
-            assignedMemberIds: bill.assignedMemberIds?.filter((mid) => mid !== id),
+            assignedMemberIds: bill.assignedMemberIds?.filter(
+              (mid) => mid !== id,
+            ),
             items: bill.items.map((item) => ({
               ...item,
-              assignedMemberIds: item.assignedMemberIds.filter((mid) => mid !== id),
+              assignedMemberIds: item.assignedMemberIds.filter(
+                (mid) => mid !== id,
+              ),
             })),
           })),
           activeDraft: base.activeDraft
             ? {
                 ...base.activeDraft,
                 assignedMemberIds: base.activeDraft.assignedMemberIds?.filter(
-                  (mid) => mid !== id
+                  (mid) => mid !== id,
                 ),
                 items: base.activeDraft.items.map((item) => ({
                   ...item,
-                  assignedMemberIds: item.assignedMemberIds.filter((mid) => mid !== id),
+                  assignedMemberIds: item.assignedMemberIds.filter(
+                    (mid) => mid !== id,
+                  ),
                 })),
               }
             : null,
         };
       });
     },
-    [setSession]
+    [setSession],
   );
 
   // Bill list & draft editor actions
   const handleStartManualBill = useCallback(() => {
-    navigateTo('bill-editor', {
+    setScannedReceiptImage(null);
+    navigateTo("bill-editor", {
       activeDraft: createEmptyBillEntry(
-        'bill',
-        session.members.map((m) => m.id)
+        "bill",
+        session.members.map((m) => m.id),
       ),
       editingBillId: null,
     });
   }, [navigateTo, session.members]);
 
+  const handleStartScanReceipt = useCallback(() => {
+    if (isScanLimitReached) {
+      showToast(t.billsList.scanLimitDesc);
+      return;
+    }
+    setScannedReceiptImage(null);
+    navigateTo("scan-receipt");
+  }, [isScanLimitReached, navigateTo, showToast, t.billsList.scanLimitDesc]);
+
+  const handleConfirmScannedPhoto = useCallback(
+    async (imageDataUrl: string) => {
+      if (isAnalyzingReceipt) return;
+      setScannedReceiptImage(imageDataUrl);
+      setIsAnalyzingReceipt(true);
+
+      try {
+        const result = await extractReceiptData(imageDataUrl);
+        if (!result.ok) {
+          if (result.errorCode === "RATE_LIMIT_EXCEEDED") {
+            activateScanLimitCooldown(result.retryAfterMs);
+            setScannedReceiptImage(null);
+            showToast(t.scanReceipt.quotaExceededToast);
+            navigateTo("bills");
+            return;
+          }
+          showToast(t.scanReceipt.analyzeError);
+          return;
+        }
+
+        const populatedDraft = buildDraftFromExtractedReceipt(
+          result.data,
+          session.members.map((m) => m.id),
+        );
+
+        navigateTo("bill-editor", {
+          activeDraft: populatedDraft,
+          editingBillId: null,
+        });
+      } catch (error) {
+        if (isQuotaOrRateLimitError(error)) {
+          activateScanLimitCooldown();
+          setScannedReceiptImage(null);
+          showToast(t.scanReceipt.quotaExceededToast);
+          navigateTo("bills");
+        } else {
+          showToast(t.scanReceipt.analyzeError);
+        }
+      } finally {
+        setIsAnalyzingReceipt(false);
+      }
+    },
+    [
+      activateScanLimitCooldown,
+      isAnalyzingReceipt,
+      navigateTo,
+      session.members,
+      showToast,
+      t.scanReceipt.analyzeError,
+      t.scanReceipt.quotaExceededToast,
+    ],
+  );
+
   const handleEditBill = useCallback(
     (billId: string) => {
       const found = session.bills.find((b) => b.id === billId);
       if (!found) return;
-      navigateTo('bill-editor', {
+      setScannedReceiptImage(null);
+      navigateTo("bill-editor", {
         activeDraft: JSON.parse(JSON.stringify(found)) as BillEntry,
         editingBillId: found.id,
       });
     },
-    [navigateTo, session.bills]
+    [navigateTo, session.bills],
   );
 
   const handleDeleteBill = useCallback(
     (billId: string) => {
       setSession((prev) => {
-        const base = isValidSessionShape(prev) ? prev : createInitialSessionState();
+        const base = isValidSessionShape(prev)
+          ? prev
+          : createInitialSessionState();
         const nextBills = base.bills.filter((b) => b.id !== billId);
         const nextPaymentMethods = base.paymentMethods.map((dest) => ({
           ...dest,
@@ -269,28 +447,30 @@ const SplitzWorkflow: React.FC = () => {
       });
       showToast(t.billsList.billDeletedToast);
     },
-    [setSession, showToast, t.billsList.billDeletedToast]
+    [setSession, showToast, t.billsList.billDeletedToast],
   );
 
   const updateActiveDraft = useCallback(
     (updater: (draft: BillEntry) => BillEntry) => {
       setSession((prev) => {
-        const base = isValidSessionShape(prev) ? prev : createInitialSessionState();
-        const current = base.activeDraft ?? createEmptyBillEntry('bill');
+        const base = isValidSessionShape(prev)
+          ? prev
+          : createInitialSessionState();
+        const current = base.activeDraft ?? createEmptyBillEntry("bill");
         return {
           ...base,
           activeDraft: updater(current),
         };
       });
     },
-    [setSession]
+    [setSession],
   );
 
   const handleUpdateDraft = useCallback(
     (patch: Partial<BillEntry>) => {
       updateActiveDraft((draft) => ({ ...draft, ...patch }));
     },
-    [updateActiveDraft]
+    [updateActiveDraft],
   );
 
   const handleDraftModeChange = useCallback(
@@ -299,12 +479,12 @@ const SplitzWorkflow: React.FC = () => {
         ...draft,
         splitMode: mode,
         items:
-          mode === 'itemized' && draft.items.length === 0
+          mode === "itemized" && draft.items.length === 0
             ? [createEmptyItem()]
             : draft.items,
       }));
     },
-    [updateActiveDraft]
+    [updateActiveDraft],
   );
 
   const handleDraftAddItem = useCallback(() => {
@@ -318,10 +498,12 @@ const SplitzWorkflow: React.FC = () => {
     (id: string, patch: Partial<BillItem>) => {
       updateActiveDraft((draft) => ({
         ...draft,
-        items: draft.items.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+        items: draft.items.map((item) =>
+          item.id === id ? { ...item, ...patch } : item,
+        ),
       }));
     },
-    [updateActiveDraft]
+    [updateActiveDraft],
   );
 
   const handleDraftRemoveItem = useCallback(
@@ -331,7 +513,7 @@ const SplitzWorkflow: React.FC = () => {
         items: draft.items.filter((item) => item.id !== id),
       }));
     },
-    [updateActiveDraft]
+    [updateActiveDraft],
   );
 
   const handleDraftUpdateComponents = useCallback(
@@ -341,7 +523,7 @@ const SplitzWorkflow: React.FC = () => {
         components: updater(draft.components),
       }));
     },
-    [updateActiveDraft]
+    [updateActiveDraft],
   );
 
   const handleConfirmDraftBill = useCallback(() => {
@@ -359,34 +541,45 @@ const SplitzWorkflow: React.FC = () => {
       : t.billsList.billCreatedAlert(createdNumber, draft.billName.trim());
 
     setNavDirection(-1);
+    setScannedReceiptImage(null);
     setSession((prev) => {
-      const base = isValidSessionShape(prev) ? prev : createInitialSessionState();
+      const base = isValidSessionShape(prev)
+        ? prev
+        : createInitialSessionState();
       return {
         ...base,
-        screen: 'bills',
+        screen: "bills",
         bills: nextBills,
         activeDraft: null,
         editingBillId: null,
       };
     });
     setBillAlert(alertText);
-  }, [session.activeDraft, session.editingBillId, session.bills, setSession, t]);
+  }, [
+    session.activeDraft,
+    session.editingBillId,
+    session.bills,
+    setSession,
+    t,
+  ]);
 
   const handleUpdatePaymentMethods = useCallback(
     (paymentMethods: PaymentDestination[]) => {
       setSession((prev) => {
-        const base = isValidSessionShape(prev) ? prev : createInitialSessionState();
+        const base = isValidSessionShape(prev)
+          ? prev
+          : createInitialSessionState();
         return {
           ...base,
           paymentMethods,
         };
       });
     },
-    [setSession]
+    [setSession],
   );
 
   const handleConfirmPaymentAndSummary = useCallback(() => {
-    navigateTo('summary', {
+    navigateTo("summary", {
       confirmedAt: Date.now(),
     });
   }, [navigateTo]);
@@ -394,27 +587,38 @@ const SplitzWorkflow: React.FC = () => {
   const handleResetAll = useCallback(() => {
     setNavDirection(-1);
     setBillAlert(null);
+    setScannedReceiptImage(null);
     resetSessionStorage();
   }, [resetSessionStorage]);
 
   // Resume target if returning via Home screen saved-session card
   const handleResumeSession = useCallback(() => {
-    if (session.confirmedAt && session.bills.length > 0 && isPaymentDestinationValid(session.paymentMethods)) {
-      navigateTo('summary');
+    if (
+      session.confirmedAt &&
+      session.bills.length > 0 &&
+      isPaymentDestinationValid(session.paymentMethods)
+    ) {
+      navigateTo("summary");
     } else if (session.members.length >= 2 && session.bills.length > 0) {
-      navigateTo('bills');
+      navigateTo("bills");
     } else if (session.members.length >= 2) {
-      navigateTo('bills');
+      navigateTo("bills");
     } else {
-      navigateTo('members');
+      navigateTo("members");
     }
-  }, [session.confirmedAt, session.bills.length, session.paymentMethods, session.members.length, navigateTo]);
+  }, [
+    session.confirmedAt,
+    session.bills.length,
+    session.paymentMethods,
+    session.members.length,
+    navigateTo,
+  ]);
 
   const hasSavedSessionData =
     session.members.length > 0 || session.bills.length > 0;
 
   const wizardHeaderMeta = useMemo(() => {
-    if (session.screen === 'members') {
+    if (session.screen === "members") {
       return {
         step: 1 as const,
         title: t.memberSelect.title,
@@ -422,7 +626,7 @@ const SplitzWorkflow: React.FC = () => {
         compactTotal: undefined,
       };
     }
-    if (session.screen === 'bills') {
+    if (session.screen === "bills") {
       return {
         step: 2 as const,
         title: t.billsList.title,
@@ -433,7 +637,15 @@ const SplitzWorkflow: React.FC = () => {
             : undefined,
       };
     }
-    if (session.screen === 'bill-editor') {
+    if (session.screen === "scan-receipt") {
+      return {
+        step: 2 as const,
+        title: t.scanReceipt.title,
+        subtitle: t.scanReceipt.subtitle,
+        compactTotal: undefined,
+      };
+    }
+    if (session.screen === "bill-editor") {
       const nextIndex = session.bills.length + 1;
       return {
         step: 2 as const,
@@ -461,24 +673,28 @@ const SplitzWorkflow: React.FC = () => {
 
   return (
     <MobileShell>
-      {session.screen === 'home' ? (
+      {session.screen === "home" ? (
         <PageTransition key="home" stepKey="home" direction={navDirection}>
           <HomeScreen
             hasActiveSession={hasSavedSessionData}
             memberCount={session.members.length}
             billCount={session.bills.length}
             combinedTotal={multiBillSummary.grandTotal}
-            onStartNewOrContinue={() => navigateTo('members')}
+            onStartNewOrContinue={() => navigateTo("members")}
             onResumeSession={handleResumeSession}
             onResetSession={handleResetAll}
           />
         </PageTransition>
-      ) : session.screen === 'summary' ? (
-        <PageTransition key="summary" stepKey="summary" direction={navDirection}>
+      ) : session.screen === "summary" ? (
+        <PageTransition
+          key="summary"
+          stepKey="summary"
+          direction={navDirection}
+        >
           <BillSummaryStep
             session={session}
             summary={multiBillSummary}
-            onEditPayment={() => navigateTo('payment')}
+            onEditPayment={() => navigateTo("payment")}
             onResetSession={handleResetAll}
             onShowToast={showToast}
           />
@@ -500,18 +716,18 @@ const SplitzWorkflow: React.FC = () => {
               stepKey={session.screen}
               direction={navDirection}
             >
-              {session.screen === 'members' && (
+              {session.screen === "members" && (
                 <MemberSelectStep
                   members={session.members}
                   onAddMember={handleAddMember}
                   onRenameMember={handleRenameMember}
                   onRemoveMember={handleRemoveMember}
-                  onBack={() => navigateTo('home')}
-                  onNext={() => navigateTo('bills')}
+                  onBack={() => navigateTo("home")}
+                  onNext={() => navigateTo("bills")}
                 />
               )}
 
-              {session.screen === 'bills' && (
+              {session.screen === "bills" && (
                 <BillsListStep
                   members={session.members}
                   bills={session.bills}
@@ -519,19 +735,33 @@ const SplitzWorkflow: React.FC = () => {
                   alertMessage={billAlert}
                   onDismissAlert={() => setBillAlert(null)}
                   onStartManualBill={handleStartManualBill}
+                  onStartScanReceipt={handleStartScanReceipt}
+                  scanDisabled={isScanLimitReached}
+                  scanDisabledDesc={t.billsList.scanLimitDesc}
                   onEditBill={handleEditBill}
                   onDeleteBill={handleDeleteBill}
-                  onBack={() => navigateTo('members')}
-                  onNext={() => navigateTo('payment')}
+                  onBack={() => navigateTo("members")}
+                  onNext={() => navigateTo("payment")}
                   onShowToast={showToast}
                 />
               )}
 
-              {session.screen === 'bill-editor' && (
+              {session.screen === "scan-receipt" && (
+                <ScanReceiptStep
+                  initialImage={scannedReceiptImage}
+                  isAnalyzing={isAnalyzingReceipt}
+                  onBack={() => navigateTo("bills")}
+                  onConfirmPhoto={handleConfirmScannedPhoto}
+                  onShowToast={showToast}
+                />
+              )}
+
+              {session.screen === "bill-editor" && (
                 <SplitCalculatorStep
                   members={session.members}
                   draft={activeDraft}
                   isEditing={Boolean(session.editingBillId)}
+                  receiptImage={scannedReceiptImage}
                   calculation={draftCalculation}
                   onUpdateDraft={handleUpdateDraft}
                   onModeChange={handleDraftModeChange}
@@ -539,24 +769,25 @@ const SplitzWorkflow: React.FC = () => {
                   onUpdateItem={handleDraftUpdateItem}
                   onRemoveItem={handleDraftRemoveItem}
                   onUpdateComponents={handleDraftUpdateComponents}
-                  onBack={() =>
-                    navigateTo('bills', {
+                  onBack={() => {
+                    setScannedReceiptImage(null);
+                    navigateTo("bills", {
                       activeDraft: null,
                       editingBillId: null,
-                    })
-                  }
+                    });
+                  }}
                   onConfirmBill={handleConfirmDraftBill}
                   onShowToast={showToast}
                 />
               )}
 
-              {session.screen === 'payment' && (
+              {session.screen === "payment" && (
                 <PaymentSetupStep
                   memberCount={session.members.length}
                   bills={session.bills}
                   paymentMethods={session.paymentMethods}
                   onUpdatePaymentMethods={handleUpdatePaymentMethods}
-                  onBack={() => navigateTo('bills')}
+                  onBack={() => navigateTo("bills")}
                   onNext={handleConfirmPaymentAndSummary}
                   onShowToast={showToast}
                 />
@@ -570,8 +801,8 @@ const SplitzWorkflow: React.FC = () => {
         open={Boolean(toastMessage)}
         autoHideDuration={3200}
         onClose={() => setToastMessage(null)}
-        message={toastMessage ?? ''}
-        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+        message={toastMessage ?? ""}
+        anchorOrigin={{ vertical: "top", horizontal: "center" }}
       />
     </MobileShell>
   );

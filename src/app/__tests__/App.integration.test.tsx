@@ -1,17 +1,23 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cleanup,
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
+import * as aiModule from "../../shared/utils/ai";
 import { App } from "../App";
 
 describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
   beforeEach(() => {
     window.localStorage.clear();
     window.scrollTo = vi.fn();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("starts on Home, creates multiple bills (Equal + Custom), triggers alerts, supports multi-recipient payment, persists reload, and wipes on Done", () => {
@@ -48,10 +54,10 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
       screen.getByRole("button", { name: /Continue to Bills List/i }),
     );
 
-    // Step 2A: Bills List — Scan Receipt is disabled, Manual Entry is clickable
+    // Step 2A: Bills List — Both Scan Receipt and Manual Entry are enabled
     expect(screen.getByText("Bills List")).toBeInTheDocument();
     const scanBtn = screen.getByRole("button", { name: /Scan Receipt/i });
-    expect(scanBtn).toBeDisabled();
+    expect(scanBtn).toBeEnabled();
 
     fireEvent.click(screen.getByRole("button", { name: /Manual Entry/i }));
 
@@ -92,12 +98,12 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
     );
     expect(screen.getByText("Toll & Fuel Split")).toBeInTheDocument();
 
-    // Add Bill 2 via "+ Create Bill" -> Dialog -> Scan disabled -> Manual Entry
+    // Add Bill 2 via "+ Create Bill" -> Dialog -> Scan enabled -> Manual Entry
     fireEvent.click(screen.getByRole("button", { name: /^Create Bill$/i }));
     const dialog = screen.getByRole("dialog");
     expect(
       within(dialog).getByRole("button", { name: /Scan Receipt/i }),
-    ).toBeDisabled();
+    ).toBeEnabled();
     fireEvent.click(
       within(dialog).getByRole("button", { name: /Manual Entry/i }),
     );
@@ -404,5 +410,99 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
     expect(
       screen.getAllByText(/Bill 1: Ramen SSB, Bill 2: Ramen SSB/),
     ).toHaveLength(2);
+  });
+
+  it("navigates to the dedicated Scan Receipt capture page when Scan Receipt is clicked and returns on Back", () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole("button", { name: "EN" }));
+    fireEvent.click(screen.getByRole("button", { name: /Create Bill/i }));
+
+    const memberInput = screen.getByLabelText("Add Circle Member");
+    const addBtn = screen.getByRole("button", { name: /^Add$/i });
+    for (const name of ["Andi", "Budi"]) {
+      fireEvent.change(memberInput, { target: { value: name } });
+      fireEvent.click(addBtn);
+    }
+    fireEvent.click(
+      screen.getByRole("button", { name: /Continue to Bills List/i }),
+    );
+
+    // Click Scan Receipt -> lands on dedicated Scan Receipt capture screen
+    fireEvent.click(screen.getByRole("button", { name: /Scan Receipt/i }));
+    expect(
+      screen.getByRole("heading", { name: "Scan Receipt" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Camera unavailable" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button", { name: /Upload from Gallery/i }).length,
+    ).toBeGreaterThanOrEqual(1);
+
+    // Back button returns cleanly to Bills List
+    fireEvent.click(screen.getByRole("button", { name: /^Back$/i }));
+    expect(
+      screen.getByRole("heading", { name: "Bills List" }),
+    ).toBeInTheDocument();
+  });
+
+  it("disables Scan Receipt with fallback description when API rate limit is reached and keeps Manual Entry available", async () => {
+    vi.spyOn(aiModule, "extractReceiptData").mockResolvedValueOnce({
+      ok: false,
+      errorCode: "RATE_LIMIT_EXCEEDED",
+      retryAfterMs: 120_000,
+      message: "API quota limit reached.",
+    });
+
+    render(<App />);
+
+    fireEvent.click(screen.getByRole("button", { name: "EN" }));
+    fireEvent.click(screen.getByRole("button", { name: /Create Bill/i }));
+
+    const memberInput = screen.getByLabelText("Add Circle Member");
+    const addBtn = screen.getByRole("button", { name: /^Add$/i });
+    for (const name of ["Andi", "Budi"]) {
+      fireEvent.change(memberInput, { target: { value: name } });
+      fireEvent.click(addBtn);
+    }
+    fireEvent.click(
+      screen.getByRole("button", { name: /Continue to Bills List/i }),
+    );
+
+    // Go to Scan Receipt and upload an image to trigger RATE_LIMIT_EXCEEDED
+    fireEvent.click(screen.getByRole("button", { name: /Scan Receipt/i }));
+    const fileInput = screen.getByTestId(
+      "receipt-file-input",
+    ) as HTMLInputElement;
+    const validFile = new File(["fake-image"], "struk.png", {
+      type: "image/png",
+    });
+    fireEvent.change(fileInput, { target: { files: [validFile] } });
+    await screen.findByAltText("Receipt Photo Preview");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Use Photo & Fill Bill/i }),
+    );
+
+    // Redirects back to Bills List with Scan Receipt disabled + fallback description
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: "Bills List" }),
+      ).toBeInTheDocument();
+    });
+
+    const scanBtn = screen.getByRole("button", { name: /Scan Receipt/i });
+    expect(scanBtn).toBeDisabled();
+    expect(scanBtn).toHaveTextContent("Limit Reached");
+    expect(scanBtn).toHaveTextContent(
+      "Receipt scan API limit has been reached. Please use Manual Entry for now or try again later.",
+    );
+
+    // Manual Entry remains enabled as fallback
+    const manualBtn = screen.getByRole("button", { name: /^Manual Entry\b/i });
+    expect(manualBtn).toBeEnabled();
+    fireEvent.click(manualBtn);
+    expect(screen.getByText("Fill Bill 1")).toBeInTheDocument();
   });
 });

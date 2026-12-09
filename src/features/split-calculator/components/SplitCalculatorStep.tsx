@@ -2,8 +2,15 @@
 
 import React, { useState } from "react";
 import TextField from "@mui/material/TextField";
-import { AlertCircle, ArrowRight, CheckCircle2, Receipt } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  ChevronDown,
+  Receipt,
+} from "lucide-react";
 import { useLanguage } from "../../../app/providers/LanguageProvider";
+import { CollapseTransition } from "../../../shared/components/CollapseTransition";
 import { FloatingActionDock } from "../../../shared/components/FloatingActionDock";
 import { NominalInput } from "../../../shared/components/NominalInput";
 import {
@@ -24,6 +31,7 @@ interface SplitCalculatorStepProps {
   members: Member[];
   draft: BillEntry;
   isEditing: boolean;
+  receiptImage?: string | null;
   calculation: SplitCalculationResult;
   onUpdateDraft: (patch: Partial<BillEntry>) => void;
   onModeChange: (mode: SplitMode) => void;
@@ -42,6 +50,7 @@ export const SplitCalculatorStep: React.FC<SplitCalculatorStepProps> = ({
   members,
   draft,
   isEditing,
+  receiptImage,
   calculation,
   onUpdateDraft,
   onModeChange,
@@ -59,6 +68,7 @@ export const SplitCalculatorStep: React.FC<SplitCalculatorStepProps> = ({
   const [showItemValidation, setShowItemValidation] = useState(false);
   const [itemizedSlide, setItemizedSlide] = useState<ItemizedSlide>("items");
   const [slideDirection, setSlideDirection] = useState<1 | -1>(1);
+  const [receiptPreviewOpen, setReceiptPreviewOpen] = useState(false);
 
   const validMemberIds = new Set(members.map((m) => m.id));
   const assignedEqualMemberIds =
@@ -254,6 +264,50 @@ export const SplitCalculatorStep: React.FC<SplitCalculatorStepProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Optional Collapsible Reference Receipt Photo */}
+        {receiptImage && (
+          <section className="bg-white rounded-2xl border border-zinc-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.03)] overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setReceiptPreviewOpen((prev) => !prev)}
+              aria-expanded={receiptPreviewOpen}
+              className="w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-zinc-50/60 transition-colors"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <img
+                  src={receiptImage}
+                  alt={t.scanReceipt.receiptRefTitle}
+                  className="size-9 rounded-lg object-cover border border-zinc-200 shrink-0 bg-zinc-950"
+                />
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-zinc-900 truncate">
+                    {t.scanReceipt.receiptRefTitle}
+                  </p>
+                  <p className="text-[11px] text-zinc-500 truncate">
+                    {t.scanReceipt.receiptRefHint}
+                  </p>
+                </div>
+              </div>
+              <ChevronDown
+                className={`size-4 text-zinc-400 shrink-0 transition-transform duration-200 ${
+                  receiptPreviewOpen ? "rotate-180" : ""
+                }`}
+                strokeWidth={2}
+              />
+            </button>
+
+            <CollapseTransition open={receiptPreviewOpen}>
+              <div className="px-3.5 pb-3.5 pt-1 border-t border-zinc-100">
+                <img
+                  src={receiptImage}
+                  alt={t.scanReceipt.receiptRefTitle}
+                  className="w-full max-h-[360px] object-contain rounded-xl bg-zinc-950"
+                />
+              </div>
+            </CollapseTransition>
+          </section>
+        )}
 
         {/* Bill Details Card (visible on Equal Split or Slide 1 of Custom Split) */}
         {showDetailsCard && (

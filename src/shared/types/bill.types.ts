@@ -6,6 +6,7 @@ export type AppScreen =
   | 'home'
   | 'members'
   | 'bills'
+  | 'scan-receipt'
   | 'bill-editor'
   | 'payment'
   | 'summary';

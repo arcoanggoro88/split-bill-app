@@ -31,6 +31,9 @@ interface BillsListStepProps {
   alertMessage: string | null;
   onDismissAlert: () => void;
   onStartManualBill: () => void;
+  onStartScanReceipt: () => void;
+  scanDisabled?: boolean;
+  scanDisabledDesc?: string;
   onEditBill: (billId: string) => void;
   onDeleteBill: (billId: string) => void;
   onBack: () => void;
@@ -40,7 +43,7 @@ interface BillsListStepProps {
 
 /**
  * Multi-bill management step showing created bills, combined total, and creation method
- * options: disabled "Scan Struk" (coming soon) and active "Isi Manual".
+ * options: "Scan Struk" (dedicated receipt camera/gallery capture) and "Isi Manual".
  */
 export const BillsListStep: React.FC<BillsListStepProps> = ({
   members,
@@ -49,6 +52,9 @@ export const BillsListStep: React.FC<BillsListStepProps> = ({
   alertMessage,
   onDismissAlert,
   onStartManualBill,
+  onStartScanReceipt,
+  scanDisabled = false,
+  scanDisabledDesc,
   onEditBill,
   onDeleteBill,
   onBack,
@@ -95,27 +101,59 @@ export const BillsListStep: React.FC<BillsListStepProps> = ({
           </p>
         </div>
       </button>
-      {/* Disabled Scan Receipt Option */}
+      {/* Scan Receipt Option */}
       <button
         type="button"
-        disabled
-        aria-disabled="true"
-        className="w-full text-left bg-zinc-50 rounded-2xl p-4 border border-zinc-200/80 opacity-65 cursor-not-allowed flex items-start gap-3"
+        disabled={scanDisabled}
+        aria-disabled={scanDisabled || undefined}
+        onClick={() => {
+          if (scanDisabled) return;
+          if (inDialog) setMethodDialogOpen(false);
+          onStartScanReceipt();
+        }}
+        className={`w-full text-left rounded-2xl p-4 border shadow-[0_1px_2px_rgba(0,0,0,0.03)] flex items-start gap-3 ${
+          scanDisabled
+            ? "bg-zinc-50 border-zinc-200 opacity-80 cursor-not-allowed"
+            : "anim-press bg-white hover:bg-orange-50/40 border-orange-300 cursor-pointer"
+        }`}
       >
-        <div className="size-10 rounded-xl bg-zinc-200/80 text-zinc-500 flex items-center justify-center shrink-0">
+        <div
+          className={`size-10 rounded-xl flex items-center justify-center shrink-0 ${
+            scanDisabled
+              ? "bg-zinc-100 text-zinc-400"
+              : "bg-orange-50 text-orange-600"
+          }`}
+        >
           <ScanLine className="size-5" strokeWidth={1.75} />
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[15px] font-semibold text-zinc-700">
+            <span
+              className={`text-[15px] font-semibold ${
+                scanDisabled ? "text-zinc-500" : "text-zinc-900"
+              }`}
+            >
               {t.billsList.scanReceiptTitle}
             </span>
-            <span className="px-2 py-0.5 rounded-full bg-zinc-200 text-zinc-600 text-[10px] font-semibold uppercase tracking-wide shrink-0">
-              {t.billsList.comingSoonBadge}
-            </span>
+            {scanDisabled ? (
+              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-semibold uppercase tracking-wide shrink-0">
+                {t.billsList.scanLimitBadge}
+              </span>
+            ) : (
+              <ArrowRight
+                className="size-4 text-orange-600 shrink-0"
+                strokeWidth={2}
+              />
+            )}
           </div>
-          <p className="text-xs text-zinc-500 leading-relaxed mt-1">
-            {t.billsList.scanReceiptDesc}
+          <p
+            className={`text-xs leading-relaxed mt-1 ${
+              scanDisabled ? "text-amber-800 font-medium" : "text-zinc-500"
+            }`}
+          >
+            {scanDisabled
+              ? (scanDisabledDesc ?? t.billsList.scanLimitDesc)
+              : t.billsList.scanReceiptDesc}
           </p>
         </div>
       </button>
@@ -296,7 +334,7 @@ export const BillsListStep: React.FC<BillsListStepProps> = ({
         onPrimaryClick={handleContinue}
       />
 
-      {/* Method Picker Dialog (Scan Struk disabled vs Isi Manual) */}
+      {/* Method Picker Dialog (Scan Struk vs Isi Manual) */}
       <Dialog
         open={methodDialogOpen}
         onClose={() => setMethodDialogOpen(false)}

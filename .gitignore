@@ -15,6 +15,7 @@ dist-ssr
 *.local
 DESIGN.md 
 PRD.md
+.env
 
 # Editor directories and files
 .vscode/*

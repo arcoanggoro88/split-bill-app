@@ -67,6 +67,8 @@ export interface Translations {
     chooseMethodTitle: string;
     scanReceiptTitle: string;
     scanReceiptDesc: string;
+    scanLimitBadge: string;
+    scanLimitDesc: string;
     comingSoonBadge: string;
     manualEntryTitle: string;
     manualEntryDesc: string;
@@ -79,6 +81,32 @@ export interface Translations {
     deleteBillAria: (name: string) => string;
     errorNoBills: string;
     ctaContinuePayment: string;
+  };
+  scanReceipt: {
+    title: string;
+    subtitle: string;
+    cameraLoading: string;
+    cameraDeniedTitle: string;
+    cameraDeniedDesc: string;
+    cameraUnavailableTitle: string;
+    cameraUnavailableDesc: string;
+    btnRetryCamera: string;
+    btnCapture: string;
+    btnSwitchCamera: string;
+    btnUploadGallery: string;
+    btnChangePhoto: string;
+    btnRetake: string;
+    btnUsePhoto: string;
+    previewTitle: string;
+    previewHint: string;
+    captureHint: string;
+    invalidImageError: string;
+    captureFailedError: string;
+    receiptRefTitle: string;
+    receiptRefHint: string;
+    analyzingLabel: string;
+    analyzeError: string;
+    quotaExceededToast: string;
   };
   billEditor: {
     createTitle: (idx: number) => string;
@@ -357,7 +385,10 @@ export const DICTIONARY: Record<Language, Translations> = {
       chooseMethodTitle: "Pilih Metode Buat Tagihan",
       scanReceiptTitle: "Scan Struk",
       scanReceiptDesc:
-        "Foto atau unggah struk untuk isi item otomatis dari kamera.",
+        "Ambil foto struk dengan kamera atau unggah dari galeri.",
+      scanLimitBadge: "Limit Habis",
+      scanLimitDesc:
+        "Limit API scan struk sedang habis. Gunakan Isi Manual terlebih dahulu atau coba lagi nanti.",
       comingSoonBadge: "Segera Hadir",
       manualEntryTitle: "Isi Manual",
       manualEntryDesc:
@@ -373,6 +404,37 @@ export const DICTIONARY: Record<Language, Translations> = {
       deleteBillAria: (name) => `Hapus tagihan ${name}`,
       errorNoBills: "Buat minimal 1 tagihan terlebih dahulu sebelum lanjut.",
       ctaContinuePayment: "Lanjut ke Pembayaran",
+    },
+    scanReceipt: {
+      title: "Scan Struk",
+      subtitle: "Ambil foto struk atau pilih gambar dari galeri.",
+      cameraLoading: "Menyiapkan kamera...",
+      cameraDeniedTitle: "Akses kamera ditolak",
+      cameraDeniedDesc:
+        "Izinkan akses kamera di browser atau unggah foto struk langsung dari galeri.",
+      cameraUnavailableTitle: "Kamera tidak tersedia",
+      cameraUnavailableDesc:
+        "Perangkat atau browser ini tidak mendukung akses kamera langsung. Anda tetap bisa memilih foto dari galeri.",
+      btnRetryCamera: "Coba Lagi",
+      btnCapture: "Ambil Foto",
+      btnSwitchCamera: "Putar Kamera",
+      btnUploadGallery: "Pilih dari Galeri",
+      btnChangePhoto: "Ganti Foto",
+      btnRetake: "Ambil Ulang",
+      btnUsePhoto: "Gunakan Foto & Isi Tagihan",
+      previewTitle: "Pratinjau Foto Struk",
+      previewHint:
+        "Pastikan tulisan dan angka pada struk terlihat jelas sebelum melanjutkan.",
+      captureHint: "Posisikan seluruh struk di dalam bingkai.",
+      invalidImageError: "Pilih file gambar yang valid (JPG, PNG, WEBP).",
+      captureFailedError: "Gagal mengambil gambar dari kamera. Coba lagi.",
+      receiptRefTitle: "Foto Struk Referensi",
+      receiptRefHint: "Ketuk untuk melihat atau menyembunyikan foto struk",
+      analyzingLabel: "Menganalisa struk...",
+      analyzeError:
+        "Gagal menganalisa foto struk. Coba ambil foto yang lebih jelas.",
+      quotaExceededToast:
+        "Limit API scan struk habis. Fitur scan dinonaktifkan sementara, silakan gunakan Isi Manual.",
     },
     billEditor: {
       createTitle: (idx) => `Isi Tagihan ${idx}`,
@@ -669,7 +731,10 @@ export const DICTIONARY: Record<Language, Translations> = {
       chooseMethodTitle: "Choose How to Add a Bill",
       scanReceiptTitle: "Scan Receipt",
       scanReceiptDesc:
-        "Snap or upload a receipt photo to auto-extract ordered items.",
+        "Capture a receipt photo with your camera or upload from gallery.",
+      scanLimitBadge: "Limit Reached",
+      scanLimitDesc:
+        "Receipt scan API limit has been reached. Please use Manual Entry for now or try again later.",
       comingSoonBadge: "Coming Soon",
       manualEntryTitle: "Manual Entry",
       manualEntryDesc:
@@ -684,6 +749,38 @@ export const DICTIONARY: Record<Language, Translations> = {
       deleteBillAria: (name) => `Delete bill ${name}`,
       errorNoBills: "Please create at least 1 bill before continuing.",
       ctaContinuePayment: "Continue to Payment",
+    },
+    scanReceipt: {
+      title: "Scan Receipt",
+      subtitle: "Take a receipt photo or pick an image from your gallery.",
+      cameraLoading: "Starting camera...",
+      cameraDeniedTitle: "Camera access denied",
+      cameraDeniedDesc:
+        "Allow camera permission in your browser or upload a receipt photo from your gallery.",
+      cameraUnavailableTitle: "Camera unavailable",
+      cameraUnavailableDesc:
+        "This device or browser does not support live camera access. You can still upload a photo from your gallery.",
+      btnRetryCamera: "Try Again",
+      btnCapture: "Take Photo",
+      btnSwitchCamera: "Switch Camera",
+      btnUploadGallery: "Upload from Gallery",
+      btnChangePhoto: "Change Photo",
+      btnRetake: "Retake",
+      btnUsePhoto: "Use Photo & Fill Bill",
+      previewTitle: "Receipt Photo Preview",
+      previewHint:
+        "Make sure the text and numbers on the receipt are clearly readable before continuing.",
+      captureHint: "Align the entire receipt inside the frame.",
+      invalidImageError: "Please choose a valid image file (JPG, PNG, WEBP).",
+      captureFailedError:
+        "Failed to capture image from camera. Please try again.",
+      receiptRefTitle: "Reference Receipt Photo",
+      receiptRefHint: "Tap to show or hide the receipt photo",
+      analyzingLabel: "Analyzing receipt...",
+      analyzeError:
+        "Failed to analyze receipt photo. Please try taking a clearer photo.",
+      quotaExceededToast:
+        "Receipt scan API limit reached. Scan is temporarily disabled, please use Manual Entry.",
     },
     billEditor: {
       createTitle: (idx) => `Fill Bill ${idx}`,
