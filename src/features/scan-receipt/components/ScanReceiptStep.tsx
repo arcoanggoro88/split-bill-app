@@ -2,11 +2,13 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  AlertCircle,
   ArrowRight,
   Camera,
   CameraOff,
   ImagePlus,
   Loader2,
+  Maximize2,
   Receipt,
   RefreshCw,
   RotateCcw,
@@ -14,12 +16,15 @@ import {
 } from "lucide-react";
 import { useLanguage } from "../../../app/providers/LanguageProvider";
 import { FloatingActionDock } from "../../../shared/components/FloatingActionDock";
+import { ReceiptFullscreenModal } from "../../../shared/components/ReceiptFullscreenModal";
 
 type CameraStatus = "loading" | "active" | "denied" | "unavailable";
 
 interface ScanReceiptStepProps {
   initialImage: string | null;
   isAnalyzing?: boolean;
+  errorMessage?: string | null;
+  onDismissError?: () => void;
   onBack: () => void;
   onConfirmPhoto: (imageDataUrl: string) => void | Promise<void>;
   onShowToast: (message: string) => void;
@@ -34,6 +39,8 @@ const MAX_CAPTURE_WIDTH = 1280;
 export const ScanReceiptStep: React.FC<ScanReceiptStepProps> = ({
   initialImage,
   isAnalyzing = false,
+  errorMessage = null,
+  onDismissError,
   onBack,
   onConfirmPhoto,
   onShowToast,
@@ -47,6 +54,7 @@ export const ScanReceiptStep: React.FC<ScanReceiptStepProps> = ({
   );
   const [cameraStatus, setCameraStatus] = useState<CameraStatus>("loading");
   const [retryCounter, setRetryCounter] = useState(0);
+  const [isPreviewFullscreen, setIsPreviewFullscreen] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -158,6 +166,8 @@ export const ScanReceiptStep: React.FC<ScanReceiptStepProps> = ({
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
+        onDismissError?.();
+        setIsPreviewFullscreen(false);
         stopCamera();
         setCapturedImage(reader.result);
       }
@@ -166,6 +176,8 @@ export const ScanReceiptStep: React.FC<ScanReceiptStepProps> = ({
   };
 
   const handleRetake = () => {
+    onDismissError?.();
+    setIsPreviewFullscreen(false);
     setCapturedImage(null);
   };
 
@@ -325,21 +337,39 @@ export const ScanReceiptStep: React.FC<ScanReceiptStepProps> = ({
               </div>
             </div>
 
-            <div className="rounded-xl overflow-hidden bg-zinc-950 border border-zinc-200">
+            <div className="relative rounded-xl overflow-hidden bg-zinc-950 border border-zinc-200">
               <img
                 src={capturedImage}
                 alt={t.scanReceipt.previewTitle}
                 className="w-full max-h-[380px] object-contain"
               />
+              <button
+                type="button"
+                onClick={() => setIsPreviewFullscreen(true)}
+                aria-label={t.scanReceipt.btnFullscreen}
+                className="anim-press absolute top-2.5 right-2.5 size-9 rounded-xl bg-zinc-900/80 text-white border border-white/15 flex items-center justify-center hover:bg-zinc-900 cursor-pointer"
+              >
+                <Maximize2 className="size-4" strokeWidth={2} />
+              </button>
             </div>
 
-            {isAnalyzing && (
+            <ReceiptFullscreenModal
+              open={isPreviewFullscreen}
+              imageSrc={capturedImage}
+              title={t.scanReceipt.previewTitle}
+              onClose={() => setIsPreviewFullscreen(false)}
+            />
+
+            {errorMessage && (
               <div
-                role="status"
-                className="rounded-xl bg-orange-50 border border-orange-200 px-3.5 py-2.5 flex items-center gap-2 text-xs font-semibold text-orange-700"
+                role="alert"
+                className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 flex items-start gap-2 text-xs font-semibold text-red-700 leading-relaxed"
               >
-                <Loader2 className="size-4 animate-spin shrink-0" strokeWidth={2} />
-                <span>{t.scanReceipt.analyzingLabel}</span>
+                <AlertCircle
+                  className="size-4 shrink-0 mt-0.5"
+                  strokeWidth={2}
+                />
+                <span>{errorMessage}</span>
               </div>
             )}
 

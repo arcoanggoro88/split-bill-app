@@ -6,6 +6,7 @@ export type AIReceiptErrorCode =
   | "RATE_LIMIT_EXCEEDED"
   | "API_KEY_MISSING"
   | "INVALID_IMAGE"
+  | "NOT_A_RECEIPT"
   | "EXTRACTION_FAILED";
 
 export type ExtractReceiptResult =

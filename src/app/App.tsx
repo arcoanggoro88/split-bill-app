@@ -105,6 +105,7 @@ const SplitzWorkflow: React.FC = () => {
     null,
   );
   const [isAnalyzingReceipt, setIsAnalyzingReceipt] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
   const [scanLimitUntil, setScanLimitUntil] = useState<number | null>(null);
 
   const showToast = useCallback((message: string) => {
@@ -358,6 +359,7 @@ const SplitzWorkflow: React.FC = () => {
       return;
     }
     setScannedReceiptImage(null);
+    setScanError(null);
     navigateTo("scan-receipt");
   }, [isScanLimitReached, navigateTo, showToast, t.billsList.scanLimitDesc]);
 
@@ -365,11 +367,16 @@ const SplitzWorkflow: React.FC = () => {
     async (imageDataUrl: string) => {
       if (isAnalyzingReceipt) return;
       setScannedReceiptImage(imageDataUrl);
+      setScanError(null);
       setIsAnalyzingReceipt(true);
 
       try {
         const result = await extractReceiptData(imageDataUrl);
         if (!result.ok) {
+          if (result.errorCode === "NOT_A_RECEIPT") {
+            setScanError(t.scanReceipt.notReceiptError);
+            return;
+          }
           if (result.errorCode === "RATE_LIMIT_EXCEEDED") {
             activateScanLimitCooldown(result.retryAfterMs);
             setScannedReceiptImage(null);
@@ -391,6 +398,7 @@ const SplitzWorkflow: React.FC = () => {
           editingBillId: null,
         });
       } catch (error) {
+        console.error("[ScanReceipt] extractReceiptData threw:", error);
         if (isQuotaOrRateLimitError(error)) {
           activateScanLimitCooldown();
           setScannedReceiptImage(null);
@@ -410,6 +418,7 @@ const SplitzWorkflow: React.FC = () => {
       session.members,
       showToast,
       t.scanReceipt.analyzeError,
+      t.scanReceipt.notReceiptError,
       t.scanReceipt.quotaExceededToast,
     ],
   );
@@ -750,6 +759,8 @@ const SplitzWorkflow: React.FC = () => {
                 <ScanReceiptStep
                   initialImage={scannedReceiptImage}
                   isAnalyzing={isAnalyzingReceipt}
+                  errorMessage={scanError}
+                  onDismissError={() => setScanError(null)}
                   onBack={() => navigateTo("bills")}
                   onConfirmPhoto={handleConfirmScannedPhoto}
                   onShowToast={showToast}

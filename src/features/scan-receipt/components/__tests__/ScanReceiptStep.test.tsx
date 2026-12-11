@@ -24,6 +24,8 @@ function renderScanReceipt(
           <ScanReceiptStep
             initialImage={props?.initialImage ?? null}
             isAnalyzing={props?.isAnalyzing}
+            errorMessage={props?.errorMessage}
+            onDismissError={props?.onDismissError}
             onBack={onBack}
             onConfirmPhoto={onConfirmPhoto}
             onShowToast={onShowToast}
@@ -149,15 +151,13 @@ describe("ScanReceiptStep", () => {
     unmount();
   });
 
-  it("disables controls and displays analyzing indicator when isAnalyzing is true", () => {
+  it("shows loading only inside the primary button (no extra status badge) when isAnalyzing is true", () => {
     renderScanReceipt({
       initialImage: "data:image/jpeg;base64,QUJD",
       isAnalyzing: true,
     });
 
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Menganalisa struk...",
-    );
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /Ambil Ulang/i }),
     ).toBeDisabled();
@@ -165,5 +165,20 @@ describe("ScanReceiptStep", () => {
     expect(
       screen.getByRole("button", { name: /Menganalisa struk.../i }),
     ).toBeDisabled();
+  });
+
+  it("renders a not-a-receipt alert and dismisses it on retake", () => {
+    const onDismissError = vi.fn();
+    renderScanReceipt({
+      initialImage: "data:image/jpeg;base64,QUJD",
+      errorMessage: "Gambar ini bukan struk.",
+      onDismissError,
+    });
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Gambar ini bukan struk.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Ambil Ulang/i }));
+    expect(onDismissError).toHaveBeenCalledTimes(1);
   });
 });

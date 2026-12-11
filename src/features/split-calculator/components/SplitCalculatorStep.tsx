@@ -7,12 +7,14 @@ import {
   ArrowRight,
   CheckCircle2,
   ChevronDown,
+  Maximize2,
   Receipt,
 } from "lucide-react";
 import { useLanguage } from "../../../app/providers/LanguageProvider";
 import { CollapseTransition } from "../../../shared/components/CollapseTransition";
 import { FloatingActionDock } from "../../../shared/components/FloatingActionDock";
 import { NominalInput } from "../../../shared/components/NominalInput";
+import { ReceiptFullscreenModal } from "../../../shared/components/ReceiptFullscreenModal";
 import {
   BillEntry,
   BillItem,
@@ -69,6 +71,7 @@ export const SplitCalculatorStep: React.FC<SplitCalculatorStepProps> = ({
   const [itemizedSlide, setItemizedSlide] = useState<ItemizedSlide>("items");
   const [slideDirection, setSlideDirection] = useState<1 | -1>(1);
   const [receiptPreviewOpen, setReceiptPreviewOpen] = useState(false);
+  const [receiptFullscreenOpen, setReceiptFullscreenOpen] = useState(false);
 
   const validMemberIds = new Set(members.map((m) => m.id));
   const assignedEqualMemberIds =
@@ -299,13 +302,35 @@ export const SplitCalculatorStep: React.FC<SplitCalculatorStepProps> = ({
 
             <CollapseTransition open={receiptPreviewOpen}>
               <div className="px-3.5 pb-3.5 pt-1 border-t border-zinc-100">
-                <img
-                  src={receiptImage}
-                  alt={t.scanReceipt.receiptRefTitle}
-                  className="w-full max-h-[360px] object-contain rounded-xl bg-zinc-950"
-                />
+                <div className="relative rounded-xl overflow-hidden bg-zinc-950">
+                  <img
+                    src={receiptImage}
+                    alt={t.scanReceipt.receiptRefTitle}
+                    className="w-full max-h-[360px] object-contain"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setReceiptFullscreenOpen(true)}
+                    aria-label={t.scanReceipt.btnFullscreen}
+                    className="anim-press absolute top-2.5 right-2.5 size-9 rounded-xl bg-zinc-900/80 hover:bg-zinc-900 text-white border border-white/15 flex items-center justify-center cursor-pointer"
+                  >
+                    <Maximize2 className="size-4" strokeWidth={2} />
+                  </button>
+                </div>
               </div>
             </CollapseTransition>
+
+            <ReceiptFullscreenModal
+              open={receiptFullscreenOpen}
+              imageSrc={receiptImage}
+              title={t.scanReceipt.receiptRefTitle}
+              subtitle={
+                draft.referenceTotal > 0
+                  ? `${t.splitCalculator.referenceTotalLabel}: ${formatRupiah(draft.referenceTotal)}`
+                  : undefined
+              }
+              onClose={() => setReceiptFullscreenOpen(false)}
+            />
           </section>
         )}
 

@@ -106,7 +106,12 @@ export interface Translations {
     receiptRefHint: string;
     analyzingLabel: string;
     analyzeError: string;
+    notReceiptError: string;
     quotaExceededToast: string;
+    btnFullscreen: string;
+    btnZoomIn: string;
+    btnZoomOut: string;
+    btnResetZoom: string;
   };
   billEditor: {
     createTitle: (idx: number) => string;
@@ -433,8 +438,14 @@ export const DICTIONARY: Record<Language, Translations> = {
       analyzingLabel: "Menganalisa struk...",
       analyzeError:
         "Gagal menganalisa foto struk. Coba ambil foto yang lebih jelas.",
+      notReceiptError:
+        "Gambar ini bukan struk. Pastikan foto menampilkan struk atau nota transaksi, lalu ambil ulang atau ganti foto.",
       quotaExceededToast:
         "Limit API scan struk habis. Fitur scan dinonaktifkan sementara, silakan gunakan Isi Manual.",
+      btnFullscreen: "Lihat layar penuh",
+      btnZoomIn: "Perbesar",
+      btnZoomOut: "Perkecil",
+      btnResetZoom: "Reset zoom",
     },
     billEditor: {
       createTitle: (idx) => `Isi Tagihan ${idx}`,
@@ -779,8 +790,14 @@ export const DICTIONARY: Record<Language, Translations> = {
       analyzingLabel: "Analyzing receipt...",
       analyzeError:
         "Failed to analyze receipt photo. Please try taking a clearer photo.",
+      notReceiptError:
+        "This image is not a receipt. Make sure the photo shows a receipt or transaction bill, then retake or change the photo.",
       quotaExceededToast:
         "Receipt scan API limit reached. Scan is temporarily disabled, please use Manual Entry.",
+      btnFullscreen: "View full screen",
+      btnZoomIn: "Zoom in",
+      btnZoomOut: "Zoom out",
+      btnResetZoom: "Reset zoom",
     },
     billEditor: {
       createTitle: (idx) => `Fill Bill ${idx}`,
