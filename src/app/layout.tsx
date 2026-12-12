@@ -35,6 +35,14 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="id">
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__splitzDeferredInstallPrompt=e;});",
+          }}
+        />
+      </head>
       <body className="bg-[#EFECE9] text-zinc-900 antialiased">
         <AppRouterCacheProvider options={{ enableCssLayer: true }}>
           {children}

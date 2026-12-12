@@ -17,11 +17,13 @@ import { BillSummaryStep } from "../features/bill-summary";
 import { MobileShell } from "../shared/components/MobileShell";
 import { PageTransition } from "../shared/components/PageTransition";
 import { isPaymentDestinationValid } from "../shared/components/PaymentMethodIcon";
+import { PwaInstallBanner } from "../shared/components/PwaInstallBanner";
 import { WizardHeader } from "../shared/components/WizardHeader";
 import {
   TWENTY_FOUR_HOURS_MS,
   useLocalStorageTTL,
 } from "../shared/hooks/useLocalStorageTTL";
+import { usePwaInstall } from "../shared/hooks/usePwaInstall";
 import {
   AppScreen,
   BillEntry,
@@ -71,6 +73,7 @@ function isValidSessionShape(raw: unknown): raw is SplitSessionState {
   const candidate = raw as Partial<SplitSessionState>;
   return (
     typeof candidate.screen === "string" &&
+    candidate.screen in SCREEN_ORDER &&
     Array.isArray(candidate.members) &&
     Array.isArray(candidate.bills) &&
     Array.isArray(candidate.paymentMethods)
@@ -111,6 +114,14 @@ const SplitzWorkflow: React.FC = () => {
   const showToast = useCallback((message: string) => {
     setToastMessage(message);
   }, []);
+
+  const {
+    showInstallBanner,
+    triggerInstall,
+    dismissInstallBanner,
+  } = usePwaInstall({
+    onInstalled: () => showToast(t.pwa.installedToast),
+  });
 
   const activateScanLimitCooldown = useCallback((retryAfterMs?: number) => {
     const durationMs =
@@ -689,6 +700,14 @@ const SplitzWorkflow: React.FC = () => {
             memberCount={session.members.length}
             billCount={session.bills.length}
             combinedTotal={multiBillSummary.grandTotal}
+            installBanner={
+              showInstallBanner ? (
+                <PwaInstallBanner
+                  onInstall={triggerInstall}
+                  onDismiss={dismissInstallBanner}
+                />
+              ) : undefined
+            }
             onStartNewOrContinue={() => navigateTo("members")}
             onResumeSession={handleResumeSession}
             onResetSession={handleResetAll}

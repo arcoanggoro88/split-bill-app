@@ -324,6 +324,14 @@ export interface Translations {
     paymentHeader: string;
     footer: string;
   };
+  pwa: {
+    installTitle: string;
+    installDesc: string;
+    iosInstallDesc: string;
+    manualInstallDesc: string;
+    installButton: string;
+    installedToast: string;
+  };
 }
 
 export const DICTIONARY: Record<Language, Translations> = {
@@ -679,6 +687,16 @@ export const DICTIONARY: Record<Language, Translations> = {
       memberTotal: "Total Bayar",
       paymentHeader: "INFO PEMBAYARAN",
       footer: "Dihitung dengan splitz.",
+    },
+    pwa: {
+      installTitle: "Install Aplikasi Splitz",
+      installDesc: "Pasang Splitz di layar utama untuk akses lebih cepat.",
+      iosInstallDesc:
+        "Ketuk ikon Bagikan di Safari, lalu pilih Tambah ke Layar Utama.",
+      manualInstallDesc:
+        "Buka menu browser lalu pilih Install Aplikasi atau Tambah ke Layar Utama agar lebih cepat diakses.",
+      installButton: "Install",
+      installedToast: "Aplikasi Splitz berhasil di-install.",
     },
   },
   en: {
@@ -1038,6 +1056,16 @@ export const DICTIONARY: Record<Language, Translations> = {
       memberTotal: "Total Payable",
       paymentHeader: "PAYMENT INFO",
       footer: "Calculated with splitz.",
+    },
+    pwa: {
+      installTitle: "Install Splitz App",
+      installDesc: "Add Splitz to your home screen for faster app-like access.",
+      iosInstallDesc:
+        "Tap the Share button in Safari, then choose Add to Home Screen.",
+      manualInstallDesc:
+        "Open your browser menu and select Install App or Add to Home Screen for quicker access.",
+      installButton: "Install",
+      installedToast: "Splitz app has been installed.",
     },
   },
 };

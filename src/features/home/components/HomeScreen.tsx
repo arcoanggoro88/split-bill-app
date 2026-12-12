@@ -11,6 +11,7 @@ interface HomeScreenProps {
   memberCount: number;
   billCount: number;
   combinedTotal: number;
+  installBanner?: React.ReactNode;
   onStartNewOrContinue: () => void;
   onResumeSession: () => void;
   onResetSession: () => void;
@@ -25,6 +26,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   memberCount,
   billCount,
   combinedTotal,
+  installBanner,
   onStartNewOrContinue,
   onResumeSession,
   onResetSession,
@@ -78,6 +80,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
       {/* Main Content */}
       <main className="flex-1 px-4 py-5 space-y-4">
+        {installBanner}
+
         {hasActiveSession ? (
           <section className="anim-fade-up bg-white rounded-2xl p-4 border border-orange-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-3">
             <div className="flex items-start justify-between gap-3">

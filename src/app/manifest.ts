@@ -2,6 +2,7 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
+    id: '/',
     name: 'Splitz — Split Bill & Expense Splitter',
     short_name: 'Splitz',
     description:
