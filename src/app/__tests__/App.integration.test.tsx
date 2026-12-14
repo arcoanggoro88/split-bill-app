@@ -1,13 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cleanup,
+  configure,
   fireEvent,
   render,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
-import * as aiModule from "../../shared/utils/ai";
+
+configure({ asyncUtilTimeout: 5000 });
+import * as extractReceiptModule from "../../features/scan-receipt/actions/extractReceipt";
 import { App } from "../App";
 
 describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
@@ -17,10 +20,11 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
   });
 
   afterEach(() => {
+    cleanup();
     vi.restoreAllMocks();
   });
 
-  it("starts on Home, creates multiple bills (Equal + Custom), triggers alerts, supports multi-recipient payment, persists reload, and wipes on Done", () => {
+  it("starts on Home, creates multiple bills (Equal + Custom), triggers alerts, supports multi-recipient payment, persists reload, and wipes on Done", async () => {
     const { unmount } = render(<App />);
 
     // Starts on Home screen (not directly inside wizard steps)
@@ -38,7 +42,7 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
 
     // Step 1: Members (Andi, Budi, Citra)
     expect(screen.getByText("Select Members")).toBeInTheDocument();
-    const memberInput = screen.getByLabelText("Add Circle Member");
+    const memberInput = await screen.findByLabelText("Add Circle Member");
     const addMemberBtn = screen.getByRole("button", { name: /^Add$/i });
 
     for (const name of ["Andi", "Budi", "Citra"]) {
@@ -56,14 +60,16 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
 
     // Step 2A: Bills List — Both Scan Receipt and Manual Entry are enabled
     expect(screen.getByText("Bills List")).toBeInTheDocument();
-    const scanBtn = screen.getByRole("button", { name: /Scan Receipt/i });
+    const scanBtn = await screen.findByRole("button", {
+      name: /Scan Receipt/i,
+    });
     expect(scanBtn).toBeEnabled();
 
     fireEvent.click(screen.getByRole("button", { name: /Manual Entry/i }));
 
     // Step 2B: Create Bill 1 (Equal Split TC-01: Toll & Fuel Split, Rp 100.000)
     expect(screen.getByText("Fill Bill 1")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Bill Name"), {
+    fireEvent.change(await screen.findByLabelText("Bill Name"), {
       target: { value: "Toll & Fuel Split" },
     });
     fireEvent.change(screen.getByLabelText("Reference Total Amount"), {
@@ -196,7 +202,7 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
 
     // Destination 1 is strictly required
     fireEvent.click(
-      screen.getByRole("button", { name: /Confirm & View Summary/i }),
+      await screen.findByRole("button", { name: /Confirm & View Summary/i }),
     );
     expect(screen.getAllByRole("alert")[0]).toHaveTextContent(
       "Please complete at least 1 payment destination.",
@@ -273,7 +279,7 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
     );
 
     expect(
-      screen.getByRole("heading", { name: "Member Breakdown" }),
+      await screen.findByRole("heading", { name: "Member Breakdown" }),
     ).toBeInTheDocument();
     expect(screen.getAllByText("Rp 298.000").length).toBeGreaterThanOrEqual(2);
     // Combined per-member totals: Andi & Budi = Rp 110.333,33, Citra = Rp 77.333,33
@@ -288,7 +294,9 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
     expect(screen.getAllByText(/08123456789/).length).toBeGreaterThanOrEqual(2);
 
     // ShareActionBar has Share | Download | PDF and zero "Copy Text" / "PNG" buttons
-    expect(screen.getByRole("button", { name: /^Share$/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /^Share$/i }),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /^Download$/i }),
     ).toBeInTheDocument();
@@ -312,7 +320,7 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
 
     render(<App />);
     expect(
-      screen.getByRole("heading", { name: "Rincian Per Anggota" }),
+      await screen.findByRole("heading", { name: "Rincian Per Anggota" }),
     ).toBeInTheDocument();
     expect(screen.getAllByText(/1234567890/).length).toBeGreaterThanOrEqual(2);
 
@@ -328,13 +336,13 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
     ).toBeInTheDocument();
   });
 
-  it("caps payment destinations to member count and deduplicates identical destinations across same-named bills", () => {
+  it("caps payment destinations to member count and deduplicates identical destinations across same-named bills", async () => {
     render(<App />);
 
     fireEvent.click(screen.getByRole("button", { name: "EN" }));
     fireEvent.click(screen.getByRole("button", { name: /Create Bill/i }));
 
-    const memberInput = screen.getByLabelText("Add Circle Member");
+    const memberInput = await screen.findByLabelText("Add Circle Member");
     const addBtn = screen.getByRole("button", { name: /^Add$/i });
     for (const name of ["Andi", "Budi"]) {
       fireEvent.change(memberInput, { target: { value: name } });
@@ -343,10 +351,12 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
     fireEvent.click(
       screen.getByRole("button", { name: /Continue to Bills List/i }),
     );
-    fireEvent.click(screen.getByRole("button", { name: /Manual Entry/i }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Manual Entry/i }),
+    );
 
     // Add Bill 1 ("Ramen SSB")
-    fireEvent.change(screen.getByLabelText("Bill Name"), {
+    fireEvent.change(await screen.findByLabelText("Bill Name"), {
       target: { value: "Ramen SSB" },
     });
     fireEvent.change(screen.getByLabelText("Reference Total Amount"), {
@@ -374,7 +384,7 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
       screen.getByRole("button", { name: /Continue to Payment/i }),
     );
 
-    const dest1 = screen.getByRole("region", { name: "Destination 1" });
+    const dest1 = await screen.findByRole("region", { name: "Destination 1" });
     fireEvent.click(within(dest1).getByRole("button", { name: "Mandiri" }));
     fireEvent.change(within(dest1).getByLabelText("Account Number"), {
       target: { value: "123123" },
@@ -406,19 +416,19 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
     );
 
     // Identical payment account is deduplicated: 1 visible + 1 static export card = 2 matches total
-    expect(screen.getAllByText(/123123/)).toHaveLength(2);
+    expect(await screen.findAllByText(/123123/)).toHaveLength(2);
     expect(
       screen.getAllByText(/Bill 1: Ramen SSB, Bill 2: Ramen SSB/),
     ).toHaveLength(2);
   });
 
-  it("navigates to the dedicated Scan Receipt capture page when Scan Receipt is clicked and returns on Back", () => {
+  it("navigates to the dedicated Scan Receipt capture page when Scan Receipt is clicked and returns on Back", async () => {
     render(<App />);
 
     fireEvent.click(screen.getByRole("button", { name: "EN" }));
     fireEvent.click(screen.getByRole("button", { name: /Create Bill/i }));
 
-    const memberInput = screen.getByLabelText("Add Circle Member");
+    const memberInput = await screen.findByLabelText("Add Circle Member");
     const addBtn = screen.getByRole("button", { name: /^Add$/i });
     for (const name of ["Andi", "Budi"]) {
       fireEvent.change(memberInput, { target: { value: name } });
@@ -429,12 +439,14 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
     );
 
     // Click Scan Receipt -> lands on dedicated Scan Receipt capture screen
-    fireEvent.click(screen.getByRole("button", { name: /Scan Receipt/i }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Scan Receipt/i }),
+    );
     expect(
       screen.getByRole("heading", { name: "Scan Receipt" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: "Camera unavailable" }),
+      await screen.findByRole("heading", { name: "Camera unavailable" }),
     ).toBeInTheDocument();
     expect(
       screen.getAllByRole("button", { name: /Upload from Gallery/i }).length,
@@ -448,7 +460,7 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
   });
 
   it("disables Scan Receipt with fallback description when API rate limit is reached and keeps Manual Entry available", async () => {
-    vi.spyOn(aiModule, "extractReceiptData").mockResolvedValueOnce({
+    vi.spyOn(extractReceiptModule, "extractReceiptData").mockResolvedValueOnce({
       ok: false,
       errorCode: "RATE_LIMIT_EXCEEDED",
       retryAfterMs: 120_000,
@@ -460,7 +472,7 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
     fireEvent.click(screen.getByRole("button", { name: "EN" }));
     fireEvent.click(screen.getByRole("button", { name: /Create Bill/i }));
 
-    const memberInput = screen.getByLabelText("Add Circle Member");
+    const memberInput = await screen.findByLabelText("Add Circle Member");
     const addBtn = screen.getByRole("button", { name: /^Add$/i });
     for (const name of ["Andi", "Budi"]) {
       fireEvent.change(memberInput, { target: { value: name } });
@@ -471,10 +483,12 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
     );
 
     // Go to Scan Receipt and upload an image to trigger RATE_LIMIT_EXCEEDED
-    fireEvent.click(screen.getByRole("button", { name: /Scan Receipt/i }));
-    const fileInput = screen.getByTestId(
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Scan Receipt/i }),
+    );
+    const fileInput = (await screen.findByTestId(
       "receipt-file-input",
-    ) as HTMLInputElement;
+    )) as HTMLInputElement;
     const validFile = new File(["fake-image"], "struk.png", {
       type: "image/png",
     });

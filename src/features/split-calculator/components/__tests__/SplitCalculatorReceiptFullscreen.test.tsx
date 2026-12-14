@@ -5,7 +5,7 @@ import { LanguageProvider } from "../../../../app/providers/LanguageProvider";
 import { splitzMuiTheme } from "../../../../app/theme";
 import { createEmptyBillEntry } from "../../../../shared/types/bill.types";
 import { calculateSplit } from "../../utils/calculateSplit";
-import { SplitCalculatorStep } from "../SplitCalculatorStep";
+import { SplitCalculatorStep } from "..";
 
 function renderCalculatorWithReceipt() {
   const members = [

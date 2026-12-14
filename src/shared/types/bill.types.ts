@@ -1,26 +1,26 @@
-export type Language = 'id' | 'en';
+export type Language = "id" | "en";
 
-export type WizardStep = 1 | 2 | 3 | 4;
+export type WizardStep = 1 | 2 | 3;
 
 export type AppScreen =
-  | 'home'
-  | 'members'
-  | 'bills'
-  | 'scan-receipt'
-  | 'bill-editor'
-  | 'payment'
-  | 'summary';
+  | "home"
+  | "members"
+  | "bills"
+  | "scan-receipt"
+  | "bill-editor"
+  | "payment"
+  | "summary";
 
-export type SplitMode = 'equal' | 'itemized';
+export type SplitMode = "equal" | "itemized";
 
 export type PaymentProvider =
-  | 'bank_transfer'
-  | 'gopay'
-  | 'ovo'
-  | 'dana'
-  | 'shopeepay'
-  | 'linkaja'
-  | 'other';
+  | "bank_transfer"
+  | "gopay"
+  | "ovo"
+  | "dana"
+  | "shopeepay"
+  | "linkaja"
+  | "other";
 
 export interface PaymentDestination {
   id: string;
@@ -67,7 +67,7 @@ export interface ReceiptComponents {
 }
 
 export interface BillState {
-  step: WizardStep;
+  step: 1 | 2 | 3 | 4;
   billName: string;
   referenceTotal: number;
   paymentInfo: string;
@@ -180,84 +180,9 @@ export interface MultiBillCalculationResult {
   isReconciled: boolean;
 }
 
-export const DEFAULT_RECEIPT_COMPONENTS: ReceiptComponents = {
-  extraComponentsEnabled: false,
-  tax: { enabled: false, amount: 0 },
-  serviceFee: { enabled: false, amount: 0 },
-  globalDiscount: { enabled: false, amount: 0 },
-  deliveryFee: { enabled: false, amount: 0 },
-  customComponents: [],
-};
-
-export function createInitialBillState(): BillState {
-  return {
-    step: 1,
-    billName: '',
-    referenceTotal: 0,
-    paymentInfo: '',
-    paymentMethods: [],
-    members: [],
-    splitMode: 'equal',
-    items: [],
-    components: {
-      extraComponentsEnabled: false,
-      tax: { enabled: false, amount: 0 },
-      serviceFee: { enabled: false, amount: 0 },
-      globalDiscount: { enabled: false, amount: 0 },
-      deliveryFee: { enabled: false, amount: 0 },
-      customComponents: [],
-    },
-    confirmedAt: null,
-  };
-}
-
-export function createEmptyBillEntry(
-  idPrefix = 'bill',
-  defaultMemberIds?: string[]
-): BillEntry {
-  return {
-    id: `${idPrefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    billName: '',
-    referenceTotal: 0,
-    splitMode: 'equal',
-    assignedMemberIds: defaultMemberIds ? [...defaultMemberIds] : undefined,
-    items: [],
-    components: {
-      extraComponentsEnabled: false,
-      tax: { enabled: false, amount: 0 },
-      serviceFee: { enabled: false, amount: 0 },
-      globalDiscount: { enabled: false, amount: 0 },
-      deliveryFee: { enabled: false, amount: 0 },
-      customComponents: [],
-    },
-    createdAt: Date.now(),
-  };
-}
-
-export function createEmptyPaymentDestination(
-  id?: string,
-  defaultBillIds?: string[]
-): PaymentDestination {
-  return {
-    id: id ?? `pay-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    provider: 'bank_transfer',
-    providerLabel: '',
-    accountNumber: '',
-    accountHolder: '',
-    billIds: defaultBillIds ? [...defaultBillIds] : [],
-    note: '',
-  };
-}
-
-export function createInitialSessionState(): SplitSessionState {
-  return {
-    screen: 'home',
-    members: [],
-    bills: [],
-    activeDraft: null,
-    editingBillId: null,
-    paymentMethods: [],
-    paymentInfo: '',
-    confirmedAt: null,
-  };
-}
+export { DEFAULT_RECEIPT_COMPONENTS } from "../constants/defaults";
+export {
+  createEmptyBillEntry,
+  createEmptyPaymentDestination,
+  createInitialSessionState,
+} from "../utils/sessionFactories";

@@ -1,12 +1,12 @@
-import React from 'react';
+import React from "react";
 
 interface MobileShellProps {
   children: React.ReactNode;
 }
 
 /**
- * Locked mobile-first viewport container (max-w-[450px] centered on warm desktop backdrop).
- * Strictly follows DESIGN.md Section 4.
+ * Locked mobile-first viewport template (max-w-[450px] centered on warm desktop backdrop).
+ * Pure Server Component (no client state/hooks) per DESIGN.md Section 4.
  */
 export const MobileShell: React.FC<MobileShellProps> = ({ children }) => {
   return (

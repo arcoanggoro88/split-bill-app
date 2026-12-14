@@ -1,37 +1,41 @@
-import { DICTIONARY } from '../../../app/providers/LanguageProvider';
-import {
-  deduplicatePaymentMethods,
-  formatAssignedBillsLabel,
-  formatPaymentMethodTitle,
-  getActivePaymentMethods,
-  getValidPaymentMethods,
-} from '../../../shared/components/PaymentMethodIcon';
+import { DICTIONARY } from "../../../app/i18n";
 import {
   BillState,
   Language,
   MultiBillCalculationResult,
   SplitCalculationResult,
   SplitSessionState,
-} from '../../../shared/types/bill.types';
+} from "../../../shared/types/bill.types";
+import { copyTextToClipboard } from "../../../shared/utils/clipboard";
+import { formatBillDate } from "../../../shared/utils/date";
 import {
-  formatBillDate,
   formatRupiah,
   formatSignedRupiah,
-} from '../../../shared/utils/formatCurrency';
+} from "../../../shared/utils/formatCurrency";
+import {
+  deduplicatePaymentMethods,
+  formatAssignedBillsLabel,
+  formatPaymentMethodTitle,
+  getActivePaymentMethods,
+  getValidPaymentMethods,
+} from "../../../shared/utils/paymentMethods";
+import { WA_DIVIDER, WA_SHARE_BASE_URL } from "../constants/summaryConfig";
+
+export { copyTextToClipboard };
 
 /**
- * Generates clean, emoji-free plain-text bill summaries using WhatsApp Markdown
- * (*bold*, - bullets) with full ID/EN multilingual parity (PRD Section 4.6).
+ * Generates clean, emoji-free plain-text bill summaries using WhatsApp Markdown.
  */
 export function formatWhatsappText(
   bill: BillState,
   calculation: SplitCalculationResult,
-  language: Language
+  language: Language,
 ): string {
   const dict = DICTIONARY[language];
   const wa = dict.whatsapp;
   const dateText = formatBillDate(bill.confirmedAt, language);
-  const modeText = calculation.mode === 'equal' ? wa.modeEqual : wa.modeItemized;
+  const modeText =
+    calculation.mode === "equal" ? wa.modeEqual : wa.modeItemized;
 
   const lines: string[] = [];
 
@@ -39,51 +43,63 @@ export function formatWhatsappText(
   lines.push(`${wa.dateLabel}: ${dateText}`);
   lines.push(`${wa.modeLabel}: ${modeText}`);
   lines.push(`*${wa.grandTotalLabel}: ${formatRupiah(calculation.grandTotal)}*`);
-  lines.push('------------------------------');
+  lines.push(WA_DIVIDER);
   lines.push(`*${wa.breakdownHeader}*`);
-  lines.push('');
+  lines.push("");
 
-  if (calculation.mode === 'equal') {
-    const participating = calculation.memberBreakdowns.filter((m) => m.weight > 0);
+  if (calculation.mode === "equal") {
+    const participating = calculation.memberBreakdowns.filter(
+      (m) => m.weight > 0,
+    );
     const displayMembers =
       participating.length > 0 ? participating : calculation.memberBreakdowns;
     lines.push(wa.equalShareNote(displayMembers.length));
     for (const member of displayMembers) {
-      lines.push(`- *${member.memberName}*: ${formatRupiah(member.finalTotal)}`);
+      lines.push(
+        `- *${member.memberName}*: ${formatRupiah(member.finalTotal)}`,
+      );
     }
   } else {
     calculation.memberBreakdowns.forEach((member, idx) => {
-      lines.push(`*${idx + 1}. ${member.memberName}* — *${formatRupiah(member.finalTotal)}*`);
+      lines.push(
+        `*${idx + 1}. ${member.memberName}* — *${formatRupiah(member.finalTotal)}*`,
+      );
 
       if (member.itemShares.length === 0) {
         lines.push(`  - ${dict.summary.noAssignedItems}`);
       } else {
         for (const item of member.itemShares) {
           const shareSuffix =
-            item.sharedCount > 1 ? ` (${dict.summary.sharedTag(item.sharedCount)})` : '';
+            item.sharedCount > 1
+              ? ` (${dict.summary.sharedTag(item.sharedCount)})`
+              : "";
           const discountSuffix =
             item.itemDiscount > 0
               ? ` [${dict.summary.itemDiscountNote(formatRupiah(item.itemDiscount))}]`
-              : '';
+              : "";
           lines.push(
-            `  - ${item.itemName}${shareSuffix}${discountSuffix}: ${formatRupiah(item.shareAmount)}`
+            `  - ${item.itemName}${shareSuffix}${discountSuffix}: ${formatRupiah(item.shareAmount)}`,
           );
         }
       }
 
       if (member.globalDiscountShare > 0) {
         lines.push(
-          `  - ${wa.globalDiscount}: ${formatSignedRupiah(-member.globalDiscountShare)}`
+          `  - ${wa.globalDiscount}: ${formatSignedRupiah(-member.globalDiscountShare)}`,
         );
       }
       if (member.taxShare > 0) {
         lines.push(`  - ${wa.tax}: ${formatSignedRupiah(member.taxShare)}`);
       }
       if (member.serviceFeeShare > 0) {
-        lines.push(`  - ${wa.serviceFee}: ${formatSignedRupiah(member.serviceFeeShare)}`);
+        lines.push(
+          `  - ${wa.serviceFee}: ${formatSignedRupiah(member.serviceFeeShare)}`,
+        );
       }
       if (member.deliveryFeeShare > 0) {
-        lines.push(`  - ${wa.deliveryFee}: ${formatSignedRupiah(member.deliveryFeeShare)}`);
+        lines.push(
+          `  - ${wa.deliveryFee}: ${formatSignedRupiah(member.deliveryFeeShare)}`,
+        );
       }
       for (const custom of member.customFeeShares) {
         if (custom.amount > 0) {
@@ -93,7 +109,7 @@ export function formatWhatsappText(
       }
 
       if (idx < calculation.memberBreakdowns.length - 1) {
-        lines.push('');
+        lines.push("");
       }
     });
   }
@@ -102,8 +118,8 @@ export function formatWhatsappText(
   const trimmedPayment = bill.paymentInfo.trim();
 
   if (activePaymentMethods.length > 0 || trimmedPayment) {
-    lines.push('');
-    lines.push('------------------------------');
+    lines.push("");
+    lines.push(WA_DIVIDER);
     lines.push(`*${wa.paymentHeader}*`);
 
     for (const dest of activePaymentMethods) {
@@ -113,12 +129,16 @@ export function formatWhatsappText(
       });
       const acct = dest.accountNumber.trim();
       const holder = dest.accountHolder.trim();
-      const holderSuffix = holder ? ` (${dict.summary.paymentHolderPrefix} ${holder})` : '';
+      const holderSuffix = holder
+        ? ` (${dict.summary.paymentHolderPrefix} ${holder})`
+        : "";
 
       if (acct) {
         lines.push(`- *${title}*: ${acct}${holderSuffix}`);
       } else if (holder) {
-        lines.push(`- *${title}*: ${dict.summary.paymentHolderPrefix} ${holder}`);
+        lines.push(
+          `- *${title}*: ${dict.summary.paymentHolderPrefix} ${holder}`,
+        );
       } else {
         lines.push(`- *${title}*`);
       }
@@ -129,20 +149,19 @@ export function formatWhatsappText(
     }
   }
 
-  lines.push('');
+  lines.push("");
   lines.push(`_${wa.footer}_`);
 
-  return lines.join('\n');
+  return lines.join("\n");
 }
 
 /**
- * Generates clean, emoji-free WhatsApp Markdown summary across 1 or multiple bills
- * and 1 or multiple payment destinations.
+ * Generates clean, emoji-free WhatsApp Markdown summary across 1 or multiple bills.
  */
 export function formatMultiBillWhatsappText(
   session: SplitSessionState,
   summary: MultiBillCalculationResult,
-  language: Language
+  language: Language,
 ): string {
   const dict = DICTIONARY[language];
   const wa = dict.whatsapp;
@@ -150,7 +169,7 @@ export function formatMultiBillWhatsappText(
   const validBillIdSet = new Set(session.bills.map((b) => b.id));
   const validDestinations = deduplicatePaymentMethods(
     getValidPaymentMethods(session.paymentMethods),
-    validBillIdSet
+    validBillIdSet,
   );
   const trimmedPayment = session.paymentInfo.trim();
 
@@ -165,7 +184,7 @@ export function formatMultiBillWhatsappText(
         const note = formatAssignedBillsLabel(
           dest,
           session.bills,
-          dict.billsList.billBadge
+          dict.billsList.billBadge,
         );
         return {
           ...dest,
@@ -192,43 +211,56 @@ export function formatMultiBillWhatsappText(
   lines.push(`*${wa.headerTitle}: ${dict.summary.multiBillTitle(billCount)}*`);
   lines.push(`${wa.dateLabel}: ${dateText}`);
   lines.push(`*${wa.grandTotalLabel}: ${formatRupiah(summary.grandTotal)}*`);
-  lines.push('------------------------------');
+  lines.push(WA_DIVIDER);
 
   summary.billResults.forEach(({ bill, calculation }, idx) => {
-    const modeLabel = calculation.mode === 'equal' ? wa.modeEqual : wa.modeItemized;
+    const modeLabel =
+      calculation.mode === "equal" ? wa.modeEqual : wa.modeItemized;
     lines.push(
-      `${idx + 1}. ${bill.billName.trim()} (${modeLabel}): ${formatRupiah(calculation.grandTotal)}`
+      `${idx + 1}. ${bill.billName.trim()} (${modeLabel}): ${formatRupiah(calculation.grandTotal)}`,
     );
   });
 
-  lines.push('------------------------------');
+  lines.push(WA_DIVIDER);
   lines.push(`*${wa.breakdownHeader}*`);
-  lines.push('');
+  lines.push("");
 
   summary.memberSummaries.forEach((member, idx) => {
-    lines.push(`*${idx + 1}. ${member.memberName}* — *${formatRupiah(member.totalAmount)}*`);
+    lines.push(
+      `*${idx + 1}. ${member.memberName}* — *${formatRupiah(member.totalAmount)}*`,
+    );
 
     for (const share of member.billShares) {
       const b = share.breakdown;
       lines.push(`  [${share.billName.trim()}]: ${formatRupiah(b.finalTotal)}`);
 
-      if (share.mode === 'itemized') {
+      if (share.mode === "itemized") {
         for (const item of b.itemShares) {
           const shareSuffix =
-            item.sharedCount > 1 ? ` (${dict.summary.sharedTag(item.sharedCount)})` : '';
-          lines.push(`    - ${item.itemName}${shareSuffix}: ${formatRupiah(item.shareAmount)}`);
+            item.sharedCount > 1
+              ? ` (${dict.summary.sharedTag(item.sharedCount)})`
+              : "";
+          lines.push(
+            `    - ${item.itemName}${shareSuffix}: ${formatRupiah(item.shareAmount)}`,
+          );
         }
         if (b.globalDiscountShare > 0) {
-          lines.push(`    - ${wa.globalDiscount}: ${formatSignedRupiah(-b.globalDiscountShare)}`);
+          lines.push(
+            `    - ${wa.globalDiscount}: ${formatSignedRupiah(-b.globalDiscountShare)}`,
+          );
         }
         if (b.taxShare > 0) {
           lines.push(`    - ${wa.tax}: ${formatSignedRupiah(b.taxShare)}`);
         }
         if (b.serviceFeeShare > 0) {
-          lines.push(`    - ${wa.serviceFee}: ${formatSignedRupiah(b.serviceFeeShare)}`);
+          lines.push(
+            `    - ${wa.serviceFee}: ${formatSignedRupiah(b.serviceFeeShare)}`,
+          );
         }
         if (b.deliveryFeeShare > 0) {
-          lines.push(`    - ${wa.deliveryFee}: ${formatSignedRupiah(b.deliveryFeeShare)}`);
+          lines.push(
+            `    - ${wa.deliveryFee}: ${formatSignedRupiah(b.deliveryFeeShare)}`,
+          );
         }
         for (const custom of b.customFeeShares) {
           if (custom.amount > 0) {
@@ -240,13 +272,13 @@ export function formatMultiBillWhatsappText(
     }
 
     if (idx < summary.memberSummaries.length - 1) {
-      lines.push('');
+      lines.push("");
     }
   });
 
   if (validDestinations.length > 0 || trimmedPayment) {
-    lines.push('');
-    lines.push('------------------------------');
+    lines.push("");
+    lines.push(WA_DIVIDER);
     lines.push(`*${wa.paymentHeader}*`);
 
     for (const dest of validDestinations) {
@@ -259,15 +291,19 @@ export function formatMultiBillWhatsappText(
       const note = formatAssignedBillsLabel(
         dest,
         session.bills,
-        dict.billsList.billBadge
+        dict.billsList.billBadge,
       );
-      const holderSuffix = holder ? ` (${dict.summary.paymentHolderPrefix} ${holder})` : '';
-      const noteSuffix = note ? ` [${note}]` : '';
+      const holderSuffix = holder
+        ? ` (${dict.summary.paymentHolderPrefix} ${holder})`
+        : "";
+      const noteSuffix = note ? ` [${note}]` : "";
 
       if (acct) {
         lines.push(`- *${title}*: ${acct}${holderSuffix}${noteSuffix}`);
       } else if (holder) {
-        lines.push(`- *${title}*: ${dict.summary.paymentHolderPrefix} ${holder}${noteSuffix}`);
+        lines.push(
+          `- *${title}*: ${dict.summary.paymentHolderPrefix} ${holder}${noteSuffix}`,
+        );
       } else {
         lines.push(`- *${title}*${noteSuffix}`);
       }
@@ -278,52 +314,24 @@ export function formatMultiBillWhatsappText(
     }
   }
 
-  lines.push('');
+  lines.push("");
   lines.push(`_${wa.footer}_`);
 
-  return lines.join('\n');
+  return lines.join("\n");
 }
 
-export type WhatsappShareOutcome = 'opened';
+export type WhatsappShareOutcome = "opened";
 
 export function buildWhatsappRedirectUrl(text: string): string {
-  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+  return `${WA_SHARE_BASE_URL}${encodeURIComponent(text)}`;
 }
 
 /**
- * Opens the WhatsApp redirect link directly in a new browser tab synchronously
- * inside the user click gesture (avoiding popup blockers), while copying the
- * formatted summary to clipboard as backup.
+ * Opens WhatsApp redirect link in a new tab while copying summary to clipboard as backup.
  */
 export function shareWhatsappSummary(text: string): WhatsappShareOutcome {
   const waUrl = buildWhatsappRedirectUrl(text);
-  window.open(waUrl, '_blank', 'noopener,noreferrer');
+  window.open(waUrl, "_blank", "noopener,noreferrer");
   void copyTextToClipboard(text);
-  return 'opened';
-}
-
-export async function copyTextToClipboard(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // Fall back to execCommand below
-  }
-
-  try {
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.setAttribute('readonly', '');
-    textarea.style.position = 'fixed';
-    textarea.style.opacity = '0';
-    document.body.appendChild(textarea);
-    textarea.select();
-    const ok = document.execCommand('copy');
-    document.body.removeChild(textarea);
-    return ok;
-  } catch {
-    return false;
-  }
+  return "opened";
 }

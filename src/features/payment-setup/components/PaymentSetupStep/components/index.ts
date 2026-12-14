@@ -1,0 +1,1 @@
+export { PaymentDestinationCard } from "./PaymentDestinationCard";

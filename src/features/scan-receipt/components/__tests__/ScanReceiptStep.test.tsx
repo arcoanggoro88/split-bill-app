@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import { LanguageProvider } from "../../../../app/providers/LanguageProvider";
 import { splitzMuiTheme } from "../../../../app/theme";
-import { ScanReceiptStep } from "../ScanReceiptStep";
+import { ScanReceiptStep } from "..";
 
 function renderScanReceipt(
   props?: Partial<React.ComponentProps<typeof ScanReceiptStep>>,

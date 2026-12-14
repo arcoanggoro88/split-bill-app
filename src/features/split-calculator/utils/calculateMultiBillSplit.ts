@@ -6,7 +6,8 @@ import {
   MultiBillCalculationResult,
   SingleBillResult,
 } from '../../../shared/types/bill.types';
-import { getMemberInitials } from '../../../shared/utils/formatCurrency';
+import { getMemberInitials } from '../../../shared/utils/string';
+import { MULTI_BILL_RECONCILE_EPSILON } from '../constants/splitConfig';
 import { calculateSplit } from './calculateSplit';
 
 /**
@@ -38,7 +39,7 @@ export function calculateMultiBillSplit(
     0
   );
   const reconciliationDiff = grandTotal - referenceTotal;
-  const isReconciled = Math.abs(reconciliationDiff) < 0.01;
+  const isReconciled = Math.abs(reconciliationDiff) < MULTI_BILL_RECONCILE_EPSILON;
   const isMultiBill = bills.length > 1;
 
   const memberSummaries: AggregatedMemberSummary[] = members.map((member) => {

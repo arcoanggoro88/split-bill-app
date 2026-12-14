@@ -5,7 +5,7 @@ import { buildSingleImagePdf } from '../../../bill-summary/utils/exportSummaryIm
 import {
   deduplicatePaymentMethods,
   formatAssignedBillsLabel,
-} from '../../../../shared/components/PaymentMethodIcon';
+} from '../../../../shared/utils/paymentMethods';
 import {
   BillEntry,
   DEFAULT_RECEIPT_COMPONENTS,

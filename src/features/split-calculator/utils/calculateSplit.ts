@@ -8,7 +8,8 @@ import {
   SplitCalculationResult,
   SplitMode,
 } from '../../../shared/types/bill.types';
-import { getMemberInitials } from '../../../shared/utils/formatCurrency';
+import { getMemberInitials } from '../../../shared/utils/string';
+import { RECONCILE_EPSILON } from '../constants/splitConfig';
 
 export interface SplitCalculationInput {
   mode: SplitMode;
@@ -18,8 +19,6 @@ export interface SplitCalculationInput {
   items: BillItem[];
   components: ReceiptComponents;
 }
-
-const RECONCILE_EPSILON = 1e-6;
 
 function sanitizePositive(amount: number): number {
   if (!Number.isFinite(amount) || amount <= 0) return 0;

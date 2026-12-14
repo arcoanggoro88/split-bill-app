@@ -1,9 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-
-const INSTALL_DISMISSED_STORAGE_KEY = "splitz_pwa_install_dismissed_v1";
-const LEGACY_SW_RELOAD_GUARD_KEY = "splitz_sw_legacy_reloaded_v1";
+import {
+  LEGACY_CACHE_PREFIXES,
+  LEGACY_PWA_DISMISSED_KEY,
+  LEGACY_SW_RELOAD_GUARD_KEY,
+  PWA_PROMPT_READY_EVENT,
+  SW_LEGACY_CLEARED_MSG,
+  SW_PATH,
+} from "../constants/storage";
+import { detectIosSafari, isStandaloneMode } from "../utils/pwaDetection";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -18,38 +24,23 @@ declare global {
 
 interface UsePwaInstallOptions {
   onInstalled?: () => void;
-}
-
-function isStandaloneMode(): boolean {
-  if (typeof window === "undefined") return false;
-  const matchStandalone =
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(display-mode: standalone)").matches;
-  const iosStandalone =
-    Boolean((window.navigator as { standalone?: boolean }).standalone);
-  return matchStandalone || iosStandalone;
-}
-
-function detectIosSafari(): boolean {
-  if (typeof window === "undefined") return false;
-  const ua = window.navigator.userAgent || "";
-  const isIos = /iphone|ipad|ipod/i.test(ua);
-  const isSafari =
-    /safari/i.test(ua) && !/crios|fxios|edgios|opios|duckduckgo/i.test(ua);
-  return isIos && isSafari;
+  onFallbackInstall?: (isIosSafari: boolean) => void;
 }
 
 /**
  * Coordinates legacy Vite/Workbox cache eviction, network-only `/sw.js` updates,
- * and cross-browser PWA install prompt detection (Chrome/Edge + iOS Safari).
+ * and native browser PWA installation triggering without flashing in standalone PWAs.
  */
 export function usePwaInstall(options?: UsePwaInstallOptions) {
   const onInstalledRef = useRef(options?.onInstalled);
   onInstalledRef.current = options?.onInstalled;
 
+  const onFallbackInstallRef = useRef(options?.onFallbackInstall);
+  onFallbackInstallRef.current = options?.onFallbackInstall;
+
   const deferredPromptRef = useRef<BeforeInstallPromptEvent | null>(null);
   const [canNativeInstall, setCanNativeInstall] = useState(false);
-  const [isIosSafari, setIsIosSafari] = useState(false);
+  const [isHydrated, setIsHydrated] = useState(false);
   const [isStandalone, setIsStandalone] = useState(false);
   const [isDismissed, setIsDismissed] = useState(false);
 
@@ -61,13 +52,12 @@ export function usePwaInstall(options?: UsePwaInstallOptions) {
       window.caches
         .keys()
         .then((keys) => {
-          const legacyKeys = keys.filter(
-            (key) =>
-              key.includes("workbox") ||
-              key.includes("vite-pwa") ||
-              key.includes("precache"),
+          const legacyKeys = keys.filter((key) =>
+            LEGACY_CACHE_PREFIXES.some((prefix) => key.includes(prefix)),
           );
-          return Promise.all(legacyKeys.map((key) => window.caches.delete(key)));
+          return Promise.all(
+            legacyKeys.map((key) => window.caches.delete(key)),
+          );
         })
         .catch(() => {});
     }
@@ -82,7 +72,7 @@ export function usePwaInstall(options?: UsePwaInstallOptions) {
     let registrationRef: ServiceWorkerRegistration | null = null;
 
     const handleSwMessage = (event: MessageEvent) => {
-      if (event.data?.type !== "SPLITZ_LEGACY_CACHE_CLEARED") return;
+      if (event.data?.type !== SW_LEGACY_CLEARED_MSG) return;
       try {
         if (window.sessionStorage.getItem(LEGACY_SW_RELOAD_GUARD_KEY)) {
           return;
@@ -104,7 +94,7 @@ export function usePwaInstall(options?: UsePwaInstallOptions) {
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     window.navigator.serviceWorker
-      .register("/sw.js", { updateViaCache: "none" })
+      .register(SW_PATH, { updateViaCache: "none" })
       .then((registration) => {
         registrationRef = registration;
         return registration.update().catch(() => {});
@@ -112,7 +102,7 @@ export function usePwaInstall(options?: UsePwaInstallOptions) {
       .catch(() => {});
 
     return () => {
-      window.navigator.serviceWorker.removeEventListener(
+      window.navigator.serviceWorker?.removeEventListener?.(
         "message",
         handleSwMessage,
       );
@@ -120,23 +110,26 @@ export function usePwaInstall(options?: UsePwaInstallOptions) {
     };
   }, []);
 
-  // Track installability prompt & standalone state
+  // Track standalone mode, deferred install prompt, and native appinstalled lifecycle
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    const standalone = isStandaloneMode();
-    setIsStandalone(standalone);
+    setIsHydrated(true);
+    setIsStandalone(isStandaloneMode());
     try {
-      window.localStorage.removeItem(INSTALL_DISMISSED_STORAGE_KEY);
+      window.localStorage.removeItem(LEGACY_PWA_DISMISSED_KEY);
     } catch {
       // Ignore storage access errors
     }
-    setIsIosSafari(!standalone && detectIosSafari());
 
-    if (window.__splitzDeferredInstallPrompt) {
-      deferredPromptRef.current = window.__splitzDeferredInstallPrompt;
-      setCanNativeInstall(true);
-    }
+    const syncDeferredPrompt = () => {
+      if (window.__splitzDeferredInstallPrompt) {
+        deferredPromptRef.current = window.__splitzDeferredInstallPrompt;
+        setCanNativeInstall(true);
+      }
+    };
+
+    syncDeferredPrompt();
 
     const handleBeforeInstallPrompt = (event: Event) => {
       event.preventDefault();
@@ -155,6 +148,7 @@ export function usePwaInstall(options?: UsePwaInstallOptions) {
     };
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+    window.addEventListener(PWA_PROMPT_READY_EVENT, syncDeferredPrompt);
     window.addEventListener("appinstalled", handleAppInstalled);
 
     return () => {
@@ -162,23 +156,30 @@ export function usePwaInstall(options?: UsePwaInstallOptions) {
         "beforeinstallprompt",
         handleBeforeInstallPrompt,
       );
+      window.removeEventListener(PWA_PROMPT_READY_EVENT, syncDeferredPrompt);
       window.removeEventListener("appinstalled", handleAppInstalled);
     };
   }, []);
 
   const triggerInstall = useCallback(async () => {
-    setIsDismissed(true);
-
     const promptEvent =
       deferredPromptRef.current ?? window.__splitzDeferredInstallPrompt ?? null;
-    if (!promptEvent) return;
+
+    if (!promptEvent) {
+      setIsDismissed(true);
+      onFallbackInstallRef.current?.(detectIosSafari());
+      return;
+    }
 
     deferredPromptRef.current = null;
     window.__splitzDeferredInstallPrompt = null;
     setCanNativeInstall(false);
 
+    const promptPromise = promptEvent.prompt();
+    setIsDismissed(true);
+
     try {
-      await promptEvent.prompt();
+      await promptPromise;
       const choice = await promptEvent.userChoice;
 
       if (choice.outcome === "accepted") {
@@ -193,12 +194,12 @@ export function usePwaInstall(options?: UsePwaInstallOptions) {
     setIsDismissed(true);
   }, []);
 
-  const showInstallBanner = !isStandalone && !isDismissed;
+  const showInstallBanner = isHydrated && !isStandalone && !isDismissed;
 
   return {
     showInstallBanner,
     canNativeInstall,
-    isIosSafari,
+    isStandalone,
     triggerInstall,
     dismissInstallBanner,
   };

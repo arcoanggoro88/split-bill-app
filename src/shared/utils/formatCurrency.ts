@@ -1,4 +1,7 @@
-const idNumberFormatter = new Intl.NumberFormat('id-ID', {
+export { formatBillDate } from "./date";
+export { getMemberInitials, slugifyBillName } from "./string";
+
+const idNumberFormatter = new Intl.NumberFormat("id-ID", {
   minimumFractionDigits: 0,
   maximumFractionDigits: 2,
 });
@@ -44,7 +47,7 @@ export function formatSignedRupiah(value: number): string {
   if (clean < 0) {
     return `-Rp ${idNumberFormatter.format(Math.abs(clean))}`;
   }
-  return 'Rp 0';
+  return "Rp 0";
 }
 
 /**
@@ -53,7 +56,7 @@ export function formatSignedRupiah(value: number): string {
  */
 export function formatNominalInput(value: number): string {
   const clean = normalizeZero(value);
-  if (clean <= 0) return '';
+  if (clean <= 0) return "";
   return idNumberFormatter.format(clean);
 }
 
@@ -61,38 +64,11 @@ export function formatNominalInput(value: number): string {
  * Parses a user-entered Rupiah string (e.g., "120.000", "Rp 35.000", "120000") into a number.
  */
 export function parseNominalInput(raw: string): number {
-  const digitsOnly = raw.replace(/[^0-9]/g, '');
+  const digitsOnly = raw.replace(/[^0-9]/g, "");
   if (!digitsOnly) return 0;
   const parsed = Number.parseInt(digitsOnly, 10);
   if (!Number.isFinite(parsed) || parsed < 0) return 0;
   return parsed;
-}
-
-/**
- * Derives clean 2-character typographic initials for a member avatar (no emojis).
- */
-export function getMemberInitials(name: string): string {
-  const trimmed = name.trim();
-  if (!trimmed) return '??';
-  const parts = trimmed.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  }
-  return trimmed.slice(0, 2).toUpperCase();
-}
-
-/**
- * Slugifies a bill name for clean PNG filenames (e.g., "splitz-friday-ramen-night.png").
- */
-export function slugifyBillName(name: string): string {
-  const slug = name
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9\s-]/g, '')
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
-  return slug || 'bill-summary';
 }
 
 /**
@@ -101,16 +77,4 @@ export function slugifyBillName(name: string): string {
 export function formatSharePercent(weight: number): string {
   const pct = normalizeZero(weight * 100);
   return `${Number(pct.toFixed(1))}%`;
-}
-
-/**
- * Formats a timestamp cleanly for display on summary screens and exports.
- */
-export function formatBillDate(timestamp: number | null, lang: 'id' | 'en'): string {
-  const date = new Date(timestamp ?? Date.now());
-  return new Intl.DateTimeFormat(lang === 'id' ? 'id-ID' : 'en-US', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(date);
 }
