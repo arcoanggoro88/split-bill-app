@@ -20,6 +20,7 @@ export function useLocalStorageTTL<T>(
   key: string,
   createInitialValue: () => T,
   ttlMs: number = TWENTY_FOUR_HOURS_MS,
+  prepareFallback?: (data: T) => T,
 ): {
   value: T;
   setValue: (updater: T | ((prev: T) => T)) => void;
@@ -41,11 +42,11 @@ export function useLocalStorageTTL<T>(
           typeof updater === "function"
             ? (updater as (p: T) => T)(prev)
             : updater;
-        writeStoredTTL(key, next, ttlMs);
+        writeStoredTTL(key, next, ttlMs, Date.now(), prepareFallback);
         return next;
       });
     },
-    [key, ttlMs],
+    [key, ttlMs, prepareFallback],
   );
 
   const reset = useCallback(() => {

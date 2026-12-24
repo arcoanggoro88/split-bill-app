@@ -32,11 +32,14 @@ export const BillAssignmentSelector: React.FC<BillAssignmentSelectorProps> =
                 className="size-3.5 text-orange-600 shrink-0"
                 strokeWidth={1.75}
               />
-              <span className="text-xs font-semibold text-zinc-700">
+              <span className="text-xs font-semibold text-zinc-700 inline-flex items-center gap-0.5">
                 {t.paymentSetup.forBillsLabel}
-              </span>
-              <span className="text-[10px] font-semibold text-orange-600 uppercase tracking-wide">
-                {t.common.required}
+                <span
+                  aria-hidden="true"
+                  className="text-red-600 font-semibold text-xs"
+                >
+                  *
+                </span>
               </span>
             </div>
 

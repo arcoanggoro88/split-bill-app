@@ -83,7 +83,7 @@ describe("SplitCalculatorStep Receipt Fullscreen Viewer", () => {
     });
     expect(dialog).toBeInTheDocument();
     expect(
-      within(dialog).getByText("Total Referensi: Rp 198.000"),
+      within(dialog).getByText("Total Struk: Rp 198.000"),
     ).toBeInTheDocument();
 
     const zoomResetBtn = within(dialog).getByRole("button", {

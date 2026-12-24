@@ -9,7 +9,7 @@ import React, {
 } from "react";
 import { AlertCircle, CheckCircle2, RotateCcw } from "lucide-react";
 import { useLanguage } from "@/app/providers/LanguageProvider";
-import { FloatingActionDock } from "@/shared/components";
+import { FloatingActionDock, InlineBackButton } from "@/shared/components";
 import {
   MultiBillCalculationResult,
   SplitSessionState,
@@ -195,37 +195,44 @@ export const BillSummaryStep: React.FC<BillSummaryStepProps> = React.memo(
           grandTotal={summary.grandTotal}
         />
 
-        <main className="flex-1 px-4 pt-4 pb-28 space-y-5">
-          {/* Status & Reconciliation Strip */}
-          <div className="bg-white rounded-2xl px-4 py-3 border border-zinc-200/80 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 min-w-0">
-              {summary.isReconciled ? (
-                <CheckCircle2
-                  className="size-4 text-green-600 shrink-0"
-                  strokeWidth={2}
-                />
-              ) : (
-                <AlertCircle
-                  className="size-4 text-amber-600 shrink-0"
-                  strokeWidth={2}
-                />
-              )}
-              <span
-                className={`text-xs font-semibold truncate ${
-                  summary.isReconciled ? "text-green-700" : "text-amber-700"
-                }`}
-              >
-                {vm.singleResult?.calculation.mode === "equal"
-                  ? t.summary.modeEqualLabel
-                  : diffLabel}
+        <main className="flex-1 px-4 pt-2 pb-32 space-y-5">
+          <div className="space-y-2">
+            <InlineBackButton
+              label={t.steps.payment}
+              onClick={onEditPayment}
+            />
+
+            {/* Status & Reconciliation Strip */}
+            <div className="bg-white rounded-2xl px-4 py-3 border border-zinc-200/80 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 min-w-0">
+                {summary.isReconciled ? (
+                  <CheckCircle2
+                    className="size-4 text-green-600 shrink-0"
+                    strokeWidth={2}
+                  />
+                ) : (
+                  <AlertCircle
+                    className="size-4 text-amber-600 shrink-0"
+                    strokeWidth={2}
+                  />
+                )}
+                <span
+                  className={`text-xs font-semibold truncate ${
+                    summary.isReconciled ? "text-green-700" : "text-amber-700"
+                  }`}
+                >
+                  {vm.singleResult?.calculation.mode === "equal"
+                    ? t.summary.modeEqualLabel
+                    : diffLabel}
+                </span>
+              </div>
+              <span className="px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-700 text-[11px] font-semibold shrink-0 tabular-nums">
+                {summary.memberSummaries.length}{" "}
+                {summary.memberSummaries.length === 1
+                  ? t.common.person
+                  : t.common.people}
               </span>
             </div>
-            <span className="px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-700 text-[11px] font-semibold shrink-0 tabular-nums">
-              {summary.memberSummaries.length}{" "}
-              {summary.memberSummaries.length === 1
-                ? t.common.person
-                : t.common.people}
-            </span>
           </div>
 
           {vm.hasPaymentSection && (

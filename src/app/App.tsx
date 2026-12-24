@@ -5,6 +5,7 @@ import Snackbar from "@mui/material/Snackbar";
 import { ThemeProvider } from "@mui/material/styles";
 import { HomeScreen } from "../features/home";
 import {
+  MainNavProvider,
   MobileShell,
   PwaInstallBanner,
   WizardLayoutTemplate,
@@ -85,6 +86,7 @@ const SplitzWorkflow: React.FC<{ withShell?: boolean }> = ({
     draftCalculation,
     navDirection,
     maxReachableStep,
+    hasPendingDraft,
     hasSavedSessionData,
     billAlert,
     scannedReceiptImage,
@@ -108,6 +110,8 @@ const SplitzWorkflow: React.FC<{ withShell?: boolean }> = ({
     handleDraftUpdateComponents,
     handleConfirmDraftBill,
     handleLeaveBillEditor,
+    handleResumeDraftBill,
+    handleDiscardDraftBill,
     handleUpdatePaymentMethods,
     handleConfirmPaymentAndSummary,
     handleResetAll,
@@ -140,8 +144,18 @@ const SplitzWorkflow: React.FC<{ withShell?: boolean }> = ({
     ],
   );
 
+  const mainNavValue = useMemo(
+    () => ({
+      currentScreen: session.screen,
+      maxReachableStep,
+      onGoHome: goToHome,
+      onSelectStep: handleHeaderStepSelect,
+    }),
+    [session.screen, maxReachableStep, goToHome, handleHeaderStepSelect],
+  );
+
   const content = (
-    <>
+    <MainNavProvider value={mainNavValue}>
       {session.screen === "home" ? (
         <HomeScreen
           hasActiveSession={hasSavedSessionData}
@@ -198,6 +212,10 @@ const SplitzWorkflow: React.FC<{ withShell?: boolean }> = ({
                 members={session.members}
                 bills={session.bills}
                 summary={multiBillSummary}
+                pendingDraft={hasPendingDraft ? session.activeDraft : null}
+                isEditingDraft={Boolean(session.editingBillId)}
+                onResumeDraft={handleResumeDraftBill}
+                onDiscardDraft={handleDiscardDraftBill}
                 alertMessage={billAlert}
                 onDismissAlert={dismissBillAlert}
                 onStartManualBill={handleStartManualBill}
@@ -229,7 +247,7 @@ const SplitzWorkflow: React.FC<{ withShell?: boolean }> = ({
                 members={session.members}
                 draft={activeDraft}
                 isEditing={Boolean(session.editingBillId)}
-                receiptImage={scannedReceiptImage}
+                receiptImage={activeDraft.receiptImage ?? scannedReceiptImage}
                 calculation={draftCalculation}
                 onUpdateDraft={handleUpdateDraft}
                 onModeChange={handleDraftModeChange}
@@ -265,7 +283,7 @@ const SplitzWorkflow: React.FC<{ withShell?: boolean }> = ({
         message={toastMessage ?? ""}
         anchorOrigin={{ vertical: "top", horizontal: "center" }}
       />
-    </>
+    </MainNavProvider>
   );
 
   return withShell ? <MobileShell>{content}</MobileShell> : content;

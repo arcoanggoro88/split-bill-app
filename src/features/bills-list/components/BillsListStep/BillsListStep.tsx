@@ -7,6 +7,7 @@ import {
   DashedAddButton,
   EmptyStateCard,
   FloatingActionDock,
+  InlineBackButton,
 } from "@/shared/components";
 import {
   BillEntry,
@@ -25,6 +26,10 @@ interface BillsListStepProps {
   members: Member[];
   bills: BillEntry[];
   summary: MultiBillCalculationResult;
+  pendingDraft?: BillEntry | null;
+  isEditingDraft?: boolean;
+  onResumeDraft?: () => void;
+  onDiscardDraft?: () => void;
   alertMessage: string | null;
   onDismissAlert: () => void;
   onStartManualBill: () => void;
@@ -47,6 +52,10 @@ export const BillsListStep: React.FC<BillsListStepProps> = React.memo(
     members,
     bills,
     summary,
+    pendingDraft = null,
+    isEditingDraft = false,
+    onResumeDraft,
+    onDiscardDraft,
     alertMessage,
     onDismissAlert,
     onStartManualBill,
@@ -65,6 +74,10 @@ export const BillsListStep: React.FC<BillsListStepProps> = React.memo(
     const openMethodDialog = useCallback(() => setMethodDialogOpen(true), []);
     const closeMethodDialog = useCallback(() => setMethodDialogOpen(false), []);
 
+    const hasPendingDraft = Boolean(
+      pendingDraft && onResumeDraft && onDiscardDraft,
+    );
+
     const handleContinue = useCallback(() => {
       if (bills.length < MIN_BILLS_COUNT) {
         onShowToast(t.billsList.errorNoBills);
@@ -75,7 +88,9 @@ export const BillsListStep: React.FC<BillsListStepProps> = React.memo(
 
     return (
       <div className="flex-1 flex flex-col">
-        <main className="flex-1 px-4 pt-3.5 pb-24 space-y-3">
+        <main className="flex-1 px-4 pt-2 pb-32 space-y-3">
+          <InlineBackButton label={t.steps.members} onClick={onBack} />
+
           {alertMessage && (
             <div
               role="alert"
@@ -128,26 +143,110 @@ export const BillsListStep: React.FC<BillsListStepProps> = React.memo(
             </div>
           </div>
 
-          {bills.length === 0 ? (
-            <section className="space-y-3 pt-1">
-              <EmptyStateCard
-                icon={<Receipt className="size-4" strokeWidth={1.75} />}
-                title={t.billsList.emptyTitle}
-                description={t.billsList.emptyDesc}
-              />
+          {hasPendingDraft && pendingDraft && onResumeDraft && onDiscardDraft && (
+            <section
+              aria-label={
+                isEditingDraft
+                  ? t.billsList.pendingDraftEditBadge
+                  : t.billsList.pendingDraftBadge
+              }
+              className="anim-fade-up bg-white rounded-2xl p-3.5 border border-orange-300/90 space-y-2.5"
+            >
+              <div className="flex items-start gap-3">
+                {pendingDraft.receiptImage ? (
+                  <img
+                    src={pendingDraft.receiptImage}
+                    alt={t.scanReceipt.receiptRefTitle}
+                    className="size-10 rounded-lg object-cover border border-zinc-200 shrink-0 bg-zinc-950"
+                  />
+                ) : (
+                  <div className="size-10 rounded-lg bg-[#FFF3EB] text-orange-700 flex items-center justify-center shrink-0">
+                    <Receipt className="size-4" strokeWidth={2} aria-hidden="true" />
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <span className="inline-block px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 text-[10px] font-bold uppercase tracking-wide">
+                    {isEditingDraft
+                      ? t.billsList.pendingDraftEditBadge
+                      : t.billsList.pendingDraftBadge}
+                  </span>
+                  <p className="text-sm font-semibold text-zinc-900 truncate mt-1">
+                    {pendingDraft.billName.trim() ||
+                      t.billsList.pendingDraftUntitled}
+                  </p>
+                  <p className="text-xs text-zinc-600 flex items-center gap-1.5 flex-wrap tabular-nums">
+                    <span>
+                      {pendingDraft.items.length}{" "}
+                      {pendingDraft.items.length === 1
+                        ? t.common.item
+                        : t.common.items}
+                    </span>
+                    {pendingDraft.referenceTotal > 0 && (
+                      <>
+                        <span className="text-zinc-300" aria-hidden="true">
+                          -
+                        </span>
+                        <span className="font-semibold text-zinc-800">
+                          {formatRupiah(pendingDraft.referenceTotal)}
+                        </span>
+                      </>
+                    )}
+                    {pendingDraft.receiptImage && (
+                      <>
+                        <span className="text-zinc-300" aria-hidden="true">
+                          -
+                        </span>
+                        <span className="text-orange-700 font-medium">
+                          {t.billsList.pendingDraftReceiptTag}
+                        </span>
+                      </>
+                    )}
+                  </p>
+                </div>
+              </div>
 
-              <div className="space-y-2">
-                <p className="text-xs font-semibold text-zinc-700 px-1">
-                  {t.billsList.chooseMethodTitle}
-                </p>
-                <BillCreationMethodPicker
-                  scanDisabled={scanDisabled}
-                  scanDisabledDesc={scanDisabledDesc}
-                  onSelectManual={onStartManualBill}
-                  onSelectScan={onStartScanReceipt}
-                />
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onResumeDraft}
+                  className="anim-press flex-1 min-h-[44px] px-3 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+                >
+                  <span>{t.billsList.btnResumeDraft}</span>
+                  <ArrowRight className="size-3.5" strokeWidth={2} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={onDiscardDraft}
+                  className="anim-press min-h-[44px] px-4 rounded-xl bg-zinc-100 hover:bg-zinc-200/80 text-zinc-700 text-xs font-semibold"
+                >
+                  {t.billsList.btnDiscardDraft}
+                </button>
               </div>
             </section>
+          )}
+
+          {bills.length === 0 ? (
+            !hasPendingDraft && (
+              <section className="space-y-3 pt-1">
+                <EmptyStateCard
+                  icon={<Receipt className="size-4" strokeWidth={1.75} />}
+                  title={t.billsList.emptyTitle}
+                  description={t.billsList.emptyDesc}
+                />
+
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-zinc-700 px-1">
+                    {t.billsList.chooseMethodTitle}
+                  </p>
+                  <BillCreationMethodPicker
+                    scanDisabled={scanDisabled}
+                    scanDisabledDesc={scanDisabledDesc}
+                    onSelectManual={onStartManualBill}
+                    onSelectScan={onStartScanReceipt}
+                  />
+                </div>
+              </section>
+            )
           ) : (
             <section className="space-y-2.5">
               {summary.billResults.map(({ bill, calculation }, index) => (
@@ -161,10 +260,12 @@ export const BillsListStep: React.FC<BillsListStepProps> = React.memo(
                 />
               ))}
 
-              <DashedAddButton
-                label={t.billsList.addBillButton}
-                onClick={openMethodDialog}
-              />
+              {!hasPendingDraft && (
+                <DashedAddButton
+                  label={t.billsList.addBillButton}
+                  onClick={openMethodDialog}
+                />
+              )}
             </section>
           )}
         </main>
@@ -177,7 +278,7 @@ export const BillsListStep: React.FC<BillsListStepProps> = React.memo(
           onPrimaryClick={handleContinue}
         />
 
-        {methodDialogOpen && (
+        {!hasPendingDraft && methodDialogOpen && (
           <BillMethodDialog
             open={methodDialogOpen}
             scanDisabled={scanDisabled}

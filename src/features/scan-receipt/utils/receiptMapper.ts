@@ -3,10 +3,16 @@ import {
   createEmptyBillEntry,
 } from "../../../shared/types/bill.types";
 
+export interface ExtractedReceiptSubItem {
+  name: string;
+  price: number;
+}
+
 export interface ExtractedReceiptItem {
   name: string;
   price: number;
   discount: number;
+  subItems: ExtractedReceiptSubItem[];
 }
 
 export interface ExtractedCustomFee {
@@ -67,7 +73,9 @@ function toSafeAmount(value: unknown): number {
  * Normalizes untrusted JSON output from AI into safe, integer IDR values.
  */
 export function normalizeExtractedReceipt(
-  raw: Partial<ExtractedReceiptData>,
+  raw: Partial<Omit<ExtractedReceiptData, "items">> & {
+    items?: Array<Partial<ExtractedReceiptItem>>;
+  },
 ): ExtractedReceiptData {
   return {
     billName: typeof raw.billName === "string" ? raw.billName.trim() : "",
@@ -77,6 +85,14 @@ export function normalizeExtractedReceipt(
           name: typeof item?.name === "string" ? item.name.trim() : "",
           price: toSafeAmount(item?.price),
           discount: toSafeAmount(item?.discount),
+          subItems: Array.isArray(item?.subItems)
+            ? item.subItems
+                .map((sub) => ({
+                  name: typeof sub?.name === "string" ? sub.name.trim() : "",
+                  price: toSafeAmount(sub?.price),
+                }))
+                .filter((sub) => sub.name.length > 0 || sub.price > 0)
+            : [],
         }))
       : [],
     tax: toSafeAmount(raw.tax),
@@ -100,6 +116,7 @@ export function normalizeExtractedReceipt(
 export function buildDraftFromExtractedReceipt(
   extracted: ExtractedReceiptData,
   defaultMemberIds: string[],
+  receiptImage?: string | null,
 ): BillEntry {
   const baseDraft = createEmptyBillEntry("bill", defaultMemberIds);
   const hasExtraFees =
@@ -115,12 +132,18 @@ export function buildDraftFromExtractedReceipt(
     ...baseDraft,
     billName: extracted.billName,
     referenceTotal: extracted.referenceTotal,
+    receiptImage: receiptImage ?? null,
     splitMode: extracted.items.length > 0 ? "itemized" : "equal",
     items: extracted.items.map((item, idx) => ({
       id: `item-${timestamp}-${idx}`,
       name: item.name,
       price: item.price,
       discount: item.discount,
+      subItems: (item.subItems ?? []).map((sub, subIdx) => ({
+        id: `sub-${timestamp}-${idx}-${subIdx}`,
+        name: sub.name,
+        price: sub.price,
+      })),
       assignedMemberIds: [],
     })),
     components: {

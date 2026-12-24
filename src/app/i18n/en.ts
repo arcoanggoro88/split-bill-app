@@ -16,6 +16,9 @@ export const EN_TRANSLATIONS: Translations = {
     copy: "Copy",
     copied: "Copied",
     close: "Close",
+    home: "Home",
+    navMenuTitle: "Navigation",
+    navMenuAria: "Main navigation menu",
     person: "person",
     people: "people",
     item: "item",
@@ -41,7 +44,7 @@ export const EN_TRANSLATIONS: Translations = {
     featureMembersDesc: "Add everyone sharing the expenses in this group.",
     featureBillsTitle: "2. Multiple Bills Support",
     featureBillsDesc:
-      "Create one or more bills using Equal Split or Custom itemization.",
+      "Create one or more bills with Quick Split or Custom Split.",
     featurePaymentTitle: "3. Multi-Recipient Payment",
     featurePaymentDesc:
       "Add one required transfer destination and optional extra recipients.",
@@ -78,6 +81,12 @@ export const EN_TRANSLATIONS: Translations = {
     deleteBillAria: (name) => `Delete bill ${name}`,
     errorNoBills: "Please create at least 1 bill before continuing.",
     ctaContinuePayment: "Continue to Payment",
+    pendingDraftBadge: "Unsaved Draft",
+    pendingDraftEditBadge: "Unsaved Changes",
+    pendingDraftUntitled: "Untitled Bill",
+    pendingDraftReceiptTag: "Receipt attached",
+    btnResumeDraft: "Resume",
+    btnDiscardDraft: "Discard",
   },
   scanReceipt: {
     title: "Scan Receipt",
@@ -95,7 +104,7 @@ export const EN_TRANSLATIONS: Translations = {
     btnUploadGallery: "Upload from Gallery",
     btnChangePhoto: "Change Photo",
     btnRetake: "Retake",
-    btnUsePhoto: "Use Photo & Fill Bill",
+    btnUsePhoto: "Use Photo & Fill the Bill",
     previewTitle: "Receipt Photo Preview",
     previewHint:
       "Make sure the text and numbers on the receipt are clearly readable before continuing.",
@@ -118,9 +127,9 @@ export const EN_TRANSLATIONS: Translations = {
     btnResetZoom: "Reset zoom",
   },
   billEditor: {
-    createTitle: (idx) => `Fill Bill ${idx}`,
+    createTitle: (idx) => `Bill ${idx}`,
     editTitle: "Edit Bill",
-    subtitle: "Enter bill details and choose equal or custom split.",
+    subtitle: "Enter bill details, then choose quick or custom split.",
     ctaConfirmBill: "Confirm Bill",
     ctaSaveBill: "Save Bill",
   },
@@ -134,8 +143,7 @@ export const EN_TRANSLATIONS: Translations = {
     addDestinationButton: "Add Payment Destination",
     forBillsLabel: "For Bills",
     errorAtLeastOneRequired: "Please complete at least 1 payment destination.",
-    errorIncompleteOptional:
-      "Complete this optional destination or remove it.",
+    errorIncompleteOptional: "Complete this optional destination or remove it.",
     errorBillSelectionRequired:
       "Select at least 1 bill for this payment destination.",
     errorUnassignedBills:
@@ -172,8 +180,7 @@ export const EN_TRANSLATIONS: Translations = {
     title: "Select Members",
     subtitle: "Add everyone splitting this bill (minimum 2 members).",
     addCardTitle: "Add Circle Member",
-    addCardDesc:
-      "Each member gets a clean initial avatar for quick scanning.",
+    addCardDesc: "Each member gets a clean initial avatar for quick scanning.",
     namePlaceholder: "Enter member name...",
     addButton: "Add",
     circleListTitle: "Circle Members",
@@ -189,7 +196,7 @@ export const EN_TRANSLATIONS: Translations = {
     ctaContinue: "Continue to Bills List",
   },
   splitCalculator: {
-    title: "Split Configuration",
+    title: "Split Method",
     subtitle:
       "Split directly across selected members or assign items individually.",
     computedTotalLabel: "Computed Total",
@@ -208,7 +215,7 @@ export const EN_TRANSLATIONS: Translations = {
     equalSummaryDesc: (total, count) =>
       `${total} divided across ${count} selected ${
         count === 1 ? "member" : "members"
-      } with full precision.`,
+      }.`,
     perPersonLabel: "Per Selected Member",
     equalShareSub: (count) => `Share 1/${count}`,
     notParticipatingLabel: "Not included in this bill",
@@ -229,12 +236,11 @@ export const EN_TRANSLATIONS: Translations = {
     unassignedWarning: "Assign at least 1 member to this item.",
     emptyItemsTitle: "No items added yet",
     emptyItemsDesc:
-      "Add ordered dishes from your receipt and assign who shared them.",
+      "Open Order List to add items from your receipt, then assign each person's items here.",
     receiptComponentsTitle: "Additional Components",
     receiptComponentsHint:
-      "Fixed Rupiah (Rp) values distributed proportionally by order subtotal.",
-    extraComponentsDisabledHint:
-      "Disabled - Tax, service, discount, delivery",
+      "Enter fixed Rp amounts; split proportionally by each person's share.",
+    extraComponentsDisabledHint: "Disabled - Tax, service, discount, delivery",
     extraComponentsEnabledHint: "Active - Fixed Rp split proportionally",
     taxTitle: "Tax",
     taxDesc: "Restaurant tax, PB1, or VAT in fixed Rupiah.",
@@ -251,16 +257,84 @@ export const EN_TRANSLATIONS: Translations = {
     addCustomButton: "Add Custom Component",
     livePreviewTitle: "Live Per-Member Preview",
     previewCollapsedHint: "Tap to view per-person breakdown",
-    ctaNextExtras: "Next: Extras & Preview",
+    floatingMenuButton: "Order List",
+    floatingMenuAria: (count) =>
+      `Open order list (${count} ${count === 1 ? "item" : "items"})`,
+    menuBoardTitle: "Order List",
+    menuBoardSubtitle: "Add or edit ordered items, prices, and discounts.",
+    menuBoardCount: (count) =>
+      `${count} ${count === 1 ? "item" : "items"} listed`,
+    menuBoardSubtotalLabel: "Order Subtotal",
+    menuBoardDone: "Done",
+    openMenuBoardCta: "Open Order List",
+    orderListStepHint:
+      "Add at least 1 ordered item with its name and price before continuing.",
+    ctaNextSplitMethod: "Choose Split Method",
+    ctaNextExtras: "Extras & Preview",
     ctaConfirm: "Confirm & View Summary",
-    validationNoItems:
-      "Please add at least 1 ordered item before confirming.",
-    validationItemMissingName: (idx) =>
-      `Please enter a name for Item ${idx}.`,
+    assignByPersonTitle: "Assign Menu by Person",
+    assignByPersonSubtitle:
+      "Open each person and select the dishes they ordered.",
+    assignedProgress: (assigned, total) =>
+      `${assigned}/${total} items assigned`,
+    unassignedItemsBanner: (count) =>
+      count === 1
+        ? "There is 1 unselected item"
+        : `There are ${count} unselected items`,
+    allItemsAssignedBanner: "All menu items have been assigned",
+    memberSelectedCount: (count) =>
+      count === 0
+        ? "No items selected"
+        : `${count} ${count === 1 ? "item" : "items"} selected`,
+    memberSearchLabel: (name) => `Search menu for ${name}`,
+    memberSearchPlaceholder: "Type dish name...",
+    clearSearchAria: (name) => `Clear menu search for ${name}`,
+    searchResultsCount: (shown, total) => `Showing ${shown} of ${total} items`,
+    selectedItemsRatio: (selected, total) =>
+      `${selected} of ${total} items selected`,
+    clearAllSelections: "Clear all",
+    noMatchingMenuTitle: (query) => `No menu matching "${query}"`,
+    resetSearchButton: "Clear search",
+    itemUnassignedTag: "Unassigned",
+    itemSoloTag: "Only this person",
+    itemPickedByOneTag: (name) => `Picked by ${name}`,
+    itemSharedCountTag: (count) => `Shared by ${count}`,
+    itemOfTotalPrice: (total) => `of ${total}`,
+    itemAssignedPeopleBadge: (count) =>
+      `${count} ${count === 1 ? "person" : "people"}`,
+    validationNoItems: "Please add at least 1 ordered item before confirming.",
+    validationItemMissingName: (idx) => `Please enter a name for Item ${idx}.`,
     validationItemMissingPrice: (name) =>
       `Price for "${name}" must be greater than Rp 0.`,
     validationItemMissingMembers: (name) =>
       `Assign at least 1 member to "${name}".`,
+    subItemsTitle: "Sub-items / Add-ons",
+    addSubItemButton: "Add Sub-item",
+    subItemNameLabel: "Sub-item name",
+    subItemNamePlaceholder: "e.g. Egg, Cheese, Extra Shot",
+    subItemPriceLabel: "Add-on price",
+    removeSubItemAria: (name) => `Remove sub-item ${name}`,
+    subItemNumberLabel: (idx) => `Sub-item ${idx}`,
+    validationSubItemMissingName: (itemName, subIndex) =>
+      `Please enter a name for sub-item ${subIndex} under "${itemName}".`,
+    shareConfigureButton: "Set split",
+    shareSheetTitle: "Set Split",
+    shareModeAria: "Split method",
+    shareModePercent: "Percentage",
+    shareModeAmount: "Price",
+    shareMemberInputLabel: (name) => `Split for ${name}`,
+    shareStatusOk: "Split matches",
+    shareShortPercent: (value) => `${value}% short`,
+    shareOverPercent: (value) => `${value}% over`,
+    shareShortAmount: (amount) => `${amount} short`,
+    shareOverAmount: (amount) => `${amount} over`,
+    shareEvenButton: "Even out",
+    shareSaveButton: "Save split",
+    itemCustomShareTag: "Custom split",
+    validationItemInvalidShares: (name) =>
+      `Split for "${name}" does not add up to its price.`,
+    itemsExceedTotalError: (itemsTotal, receiptTotal) =>
+      `Order total ${itemsTotal} exceeds the receipt total ${receiptTotal}. Please check the item prices or the receipt total.`,
   },
   summary: {
     totalBillLabel: "Grand Total",
@@ -276,9 +350,10 @@ export const EN_TRANSLATIONS: Translations = {
     equalShareMeta: (count) => `Quick split (1/${count})`,
     itemizedMeta: (itemCount, pct) =>
       `${itemCount} ${itemCount === 1 ? "item" : "items"} - ${pct} share`,
-    noAssignedItems: "No items assigned",
+    noAssignedItems: "No items selected",
     itemDiscountNote: (amount) => `disc ${amount}`,
     sharedTag: (count) => `split ${count}`,
+    customShareTag: (percent) => `${percent}% share`,
     globalDiscountLine: "Global discount",
     taxLine: "Tax",
     serviceFeeLine: "Service fee",

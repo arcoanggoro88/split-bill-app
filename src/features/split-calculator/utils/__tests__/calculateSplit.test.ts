@@ -255,4 +255,133 @@ describe('calculateSplit — PRD Section 5 & 6 Verification', () => {
     expect(emptyResult.grandTotal).toBe(0);
     expect(emptyResult.isReconciled).toBe(false);
   });
+
+  it('includes priced and Rp 0 sub-items in item gross price, discount, and shared splits', () => {
+    const members = makeMembers(['Andi', 'Budi']);
+    const [andi, budi] = members;
+
+    const result = calculateSplit({
+      mode: 'itemized',
+      referenceTotal: 30_000,
+      members,
+      items: [
+        {
+          id: 'item-1',
+          name: 'Nasi Goreng',
+          price: 25_000,
+          discount: 5_000,
+          subItems: [
+            { id: 's-1', name: 'Telur', price: 5_000 },
+            { id: 's-2', name: 'Kerupuk', price: 0 },
+          ],
+          assignedMemberIds: [andi.id, budi.id],
+        },
+        {
+          id: 'item-2',
+          name: 'Es Teh',
+          price: 5_000,
+          discount: 0,
+          assignedMemberIds: [andi.id],
+        },
+      ],
+      components: DEFAULT_RECEIPT_COMPONENTS,
+    });
+
+    // Gross Nasi Goreng = 25,000 + 5,000 = 30,000; Net after 5,000 disc = 25,000 (12,500 each)
+    expect(result.itemsSubtotal).toBe(30_000);
+    expect(result.grandTotal).toBe(30_000);
+    expect(result.isReconciled).toBe(true);
+
+    const andiShare = result.memberBreakdowns[0];
+    const budiShare = result.memberBreakdowns[1];
+    expect(andiShare.itemShares[0].originalPrice).toBe(30_000);
+    expect(andiShare.itemShares[0].netPrice).toBe(25_000);
+    expect(andiShare.itemShares[0].subItems).toEqual([
+      { id: 's-1', name: 'Telur', price: 5_000 },
+      { id: 's-2', name: 'Kerupuk', price: 0 },
+    ]);
+    expect(andiShare.finalTotal).toBe(17_500);
+    expect(budiShare.finalTotal).toBe(12_500);
+  });
+
+  it('splits one Rp 10.000 Rawon by percent (80/20) and by exact Rp (8.000/2.000)', () => {
+    const members = makeMembers(['Andi', 'Budi']);
+    const [andi, budi] = members;
+
+    const percentResult = calculateSplit({
+      mode: 'itemized',
+      referenceTotal: 10_000,
+      members,
+      items: [
+        {
+          id: 'rawon',
+          name: 'Rawon',
+          price: 10_000,
+          discount: 0,
+          shareMode: 'percent',
+          shares: { [andi.id]: 80, [budi.id]: 20 },
+          assignedMemberIds: [andi.id, budi.id],
+        },
+      ],
+      components: DEFAULT_RECEIPT_COMPONENTS,
+    });
+
+    expect(percentResult.grandTotal).toBe(10_000);
+    expect(percentResult.isReconciled).toBe(true);
+    expect(percentResult.memberBreakdowns[0].finalTotal).toBeCloseTo(8_000, 10);
+    expect(percentResult.memberBreakdowns[1].finalTotal).toBeCloseTo(2_000, 10);
+    expect(percentResult.memberBreakdowns[0].itemShares[0].shareMode).toBe('percent');
+    expect(percentResult.memberBreakdowns[0].itemShares[0].sharePercent).toBeCloseTo(80, 10);
+
+    const amountResult = calculateSplit({
+      mode: 'itemized',
+      referenceTotal: 10_000,
+      members,
+      items: [
+        {
+          id: 'rawon',
+          name: 'Rawon',
+          price: 10_000,
+          discount: 0,
+          shareMode: 'amount',
+          shares: { [andi.id]: 8_000, [budi.id]: 2_000 },
+          assignedMemberIds: [andi.id, budi.id],
+        },
+      ],
+      components: DEFAULT_RECEIPT_COMPONENTS,
+    });
+
+    expect(amountResult.memberBreakdowns[0].finalTotal).toBe(8_000);
+    expect(amountResult.memberBreakdowns[1].finalTotal).toBe(2_000);
+  });
+
+  it('distributes tax proportionally to custom item shares', () => {
+    const members = makeMembers(['Andi', 'Budi']);
+    const [andi, budi] = members;
+
+    const result = calculateSplit({
+      mode: 'itemized',
+      referenceTotal: 11_000,
+      members,
+      items: [
+        {
+          id: 'rawon',
+          name: 'Rawon',
+          price: 10_000,
+          discount: 0,
+          shareMode: 'percent',
+          shares: { [andi.id]: 70, [budi.id]: 30 },
+          assignedMemberIds: [andi.id, budi.id],
+        },
+      ],
+      components: {
+        ...DEFAULT_RECEIPT_COMPONENTS,
+        extraComponentsEnabled: true,
+        tax: { enabled: true, amount: 1_000 },
+      },
+    });
+
+    expect(result.memberBreakdowns[0].finalTotal).toBeCloseTo(7_700, 10);
+    expect(result.memberBreakdowns[1].finalTotal).toBeCloseTo(3_300, 10);
+  });
 });

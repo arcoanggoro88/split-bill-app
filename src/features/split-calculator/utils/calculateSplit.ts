@@ -10,6 +10,7 @@ import {
 } from '../../../shared/types/bill.types';
 import { getMemberInitials } from '../../../shared/utils/string';
 import { RECONCILE_EPSILON } from '../constants/splitConfig';
+import { isCustomShareMode, resolveItemShareAmounts } from './itemShares';
 
 export interface SplitCalculationInput {
   mode: SplitMode;
@@ -100,7 +101,18 @@ export function calculateSplit(input: SplitCalculationInput): SplitCalculationRe
   }
 
   for (const item of items) {
-    const originalPrice = sanitizePositive(item.price);
+    const basePrice = sanitizePositive(item.price);
+    const validSubItems = Array.isArray(item.subItems)
+      ? item.subItems
+          .map((sub) => ({
+            id: sub.id,
+            name: sub.name.trim(),
+            price: sanitizePositive(sub.price),
+          }))
+          .filter((sub) => sub.name.length > 0)
+      : [];
+    const subItemsTotal = validSubItems.reduce((sum, sub) => sum + sub.price, 0);
+    const originalPrice = basePrice + subItemsTotal;
     const itemDiscount = sanitizePositive(item.discount);
     const netPrice = Math.max(0, originalPrice - itemDiscount);
 
@@ -111,9 +123,16 @@ export function calculateSplit(input: SplitCalculationInput): SplitCalculationRe
 
     if (assigned.length === 0) continue;
 
-    const shareAmount = netPrice / assigned.length;
+    const amounts = resolveItemShareAmounts(
+      netPrice,
+      assigned,
+      item.shareMode,
+      item.shares,
+    );
+    const hasCustomShares = assigned.length > 1 && isCustomShareMode(item.shareMode);
 
     for (const memberId of assigned) {
+      const shareAmount = amounts[memberId] ?? netPrice / assigned.length;
       const shares = itemSharesByMember.get(memberId);
       if (shares) {
         shares.push({
@@ -122,6 +141,13 @@ export function calculateSplit(input: SplitCalculationInput): SplitCalculationRe
           originalPrice,
           itemDiscount,
           netPrice,
+          ...(validSubItems.length > 0 ? { subItems: validSubItems } : {}),
+          ...(hasCustomShares
+            ? {
+                shareMode: item.shareMode,
+                sharePercent: netPrice > 0 ? (shareAmount / netPrice) * 100 : 0,
+              }
+            : {}),
           sharedCount: assigned.length,
           shareAmount,
         });

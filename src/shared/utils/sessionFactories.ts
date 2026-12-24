@@ -31,6 +31,7 @@ export const EMPTY_DRAFT_FALLBACK: BillEntry = {
   assignedMemberIds: undefined,
   items: [],
   components: DEFAULT_RECEIPT_COMPONENTS,
+  receiptImage: null,
   createdAt: 0,
 };
 
@@ -46,6 +47,7 @@ export function createEmptyBillEntry(
     assignedMemberIds: defaultMemberIds ? [...defaultMemberIds] : undefined,
     items: [],
     components: createReceiptComponents(),
+    receiptImage: null,
     createdAt: Date.now(),
   };
 }
@@ -95,4 +97,32 @@ export function cloneBillEntry(bill: BillEntry): BillEntry {
     return structuredClone(bill);
   }
   return JSON.parse(JSON.stringify(bill)) as BillEntry;
+}
+
+export function hasBillDraftContent(draft: BillEntry | null): boolean {
+  if (!draft) return false;
+  return (
+    draft.billName.trim().length > 0 ||
+    draft.referenceTotal > 0 ||
+    draft.items.length > 0 ||
+    Boolean(draft.receiptImage)
+  );
+}
+
+/**
+ * Strips base64 receipt images from session state purely as a storage-quota fallback
+ * so members, bills, and items still persist when localStorage is full.
+ */
+export function stripSessionReceiptImages(
+  session: SplitSessionState,
+): SplitSessionState {
+  return {
+    ...session,
+    bills: session.bills.map((bill) =>
+      bill.receiptImage ? { ...bill, receiptImage: null } : bill,
+    ),
+    activeDraft: session.activeDraft?.receiptImage
+      ? { ...session.activeDraft, receiptImage: null }
+      : session.activeDraft,
+  };
 }

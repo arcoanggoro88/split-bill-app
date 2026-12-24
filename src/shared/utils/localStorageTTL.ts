@@ -47,6 +47,7 @@ export function writeStoredTTL<T>(
   data: T,
   ttlMs: number = TWENTY_FOUR_HOURS_MS,
   now: number = Date.now(),
+  prepareFallback?: (data: T) => T,
 ): void {
   if (typeof window === "undefined") return;
   try {
@@ -57,7 +58,18 @@ export function writeStoredTTL<T>(
     };
     window.localStorage.setItem(key, JSON.stringify(payload));
   } catch {
-    // Ignore quota/private-mode storage failures gracefully
+    if (prepareFallback) {
+      try {
+        const fallbackPayload: StoredTTLPayload<T> = {
+          data: prepareFallback(data),
+          updatedAt: now,
+          expiresAt: now + ttlMs,
+        };
+        window.localStorage.setItem(key, JSON.stringify(fallbackPayload));
+      } catch {
+        // Ignore quota/private-mode storage failures gracefully
+      }
+    }
   }
 }
 

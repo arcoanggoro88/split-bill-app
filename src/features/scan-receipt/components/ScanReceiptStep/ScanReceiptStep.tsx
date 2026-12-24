@@ -3,7 +3,7 @@
 import React, { useCallback, useRef, useState } from "react";
 import { ArrowRight, Camera, ImagePlus, Loader2 } from "lucide-react";
 import { useLanguage } from "@/app/providers/LanguageProvider";
-import { FloatingActionDock } from "@/shared/components";
+import { FloatingActionDock, InlineBackButton } from "@/shared/components";
 import { ACCEPTED_IMAGE_TYPES } from "../../constants/scanConfig";
 import { useReceiptCamera } from "../../hooks/useReceiptCamera";
 import {
@@ -128,7 +128,13 @@ export const ScanReceiptStep: React.FC<ScanReceiptStepProps> = React.memo(
           aria-label={t.scanReceipt.btnUploadGallery}
         />
 
-        <main className="flex-1 px-4 pt-3.5 pb-24 space-y-3">
+        <main className="flex-1 px-4 pt-2 pb-32 space-y-3">
+          <InlineBackButton
+            label={t.common.back}
+            onClick={handleBackNavigation}
+            disabled={isAnalyzing}
+          />
+
           {!capturedImage ? (
             <CameraViewfinderPanel
               videoRef={videoRef}

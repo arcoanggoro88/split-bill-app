@@ -192,4 +192,44 @@ describe('formatWhatsappText — Emoji-Free & Multilingual Parity', () => {
 
     openSpy.mockRestore();
   });
+
+  it('formats nested sub-items cleanly indented without emojis', () => {
+    const bill: BillState = {
+      step: 4,
+      billName: 'Warung Nasgor',
+      referenceTotal: 30_000,
+      paymentInfo: '',
+      members: [{ id: 'm1', name: 'Andi' }],
+      splitMode: 'itemized',
+      items: [
+        {
+          id: 'i1',
+          name: 'Nasi Goreng',
+          price: 25_000,
+          discount: 0,
+          subItems: [
+            { id: 's1', name: 'Telur', price: 5_000 },
+            { id: 's2', name: 'Kerupuk', price: 0 },
+          ],
+          assignedMemberIds: ['m1'],
+        },
+      ],
+      components: DEFAULT_RECEIPT_COMPONENTS,
+      confirmedAt: new Date('2026-12-07T12:00:00Z').getTime(),
+    };
+
+    const calc = calculateSplit({
+      mode: bill.splitMode,
+      referenceTotal: bill.referenceTotal,
+      members: bill.members,
+      items: bill.items,
+      components: bill.components,
+    });
+
+    const textId = formatWhatsappText(bill, calc, 'id');
+    expect(EMOJI_REGEX.test(textId)).toBe(false);
+    expect(textId).toContain('  - Nasi Goreng: Rp 30.000');
+    expect(textId).toContain('    + Telur (Rp 5.000)');
+    expect(textId).toContain('    + Kerupuk');
+  });
 });

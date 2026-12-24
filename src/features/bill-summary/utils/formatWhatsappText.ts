@@ -23,6 +23,10 @@ import { WA_DIVIDER, WA_SHARE_BASE_URL } from "../constants/summaryConfig";
 
 export { copyTextToClipboard };
 
+function formatSharePct(percent: number): string {
+  return String(Math.round(percent * 10) / 10).replace(".", ",");
+}
+
 /**
  * Generates clean, emoji-free plain-text bill summaries using WhatsApp Markdown.
  */
@@ -71,7 +75,15 @@ export function formatWhatsappText(
         for (const item of member.itemShares) {
           const shareSuffix =
             item.sharedCount > 1
-              ? ` (${dict.summary.sharedTag(item.sharedCount)})`
+              ? ` (${
+                  item.shareMode &&
+                  item.shareMode !== "equal" &&
+                  item.sharePercent !== undefined
+                    ? dict.summary.customShareTag(
+                        formatSharePct(item.sharePercent),
+                      )
+                    : dict.summary.sharedTag(item.sharedCount)
+                })`
               : "";
           const discountSuffix =
             item.itemDiscount > 0
@@ -80,6 +92,13 @@ export function formatWhatsappText(
           lines.push(
             `  - ${item.itemName}${shareSuffix}${discountSuffix}: ${formatRupiah(item.shareAmount)}`,
           );
+          if (item.subItems && item.subItems.length > 0) {
+            for (const sub of item.subItems) {
+              const subPriceText =
+                sub.price > 0 ? ` (${formatRupiah(sub.price)})` : "";
+              lines.push(`    + ${sub.name}${subPriceText}`);
+            }
+          }
         }
       }
 
@@ -238,11 +257,26 @@ export function formatMultiBillWhatsappText(
         for (const item of b.itemShares) {
           const shareSuffix =
             item.sharedCount > 1
-              ? ` (${dict.summary.sharedTag(item.sharedCount)})`
+              ? ` (${
+                  item.shareMode &&
+                  item.shareMode !== "equal" &&
+                  item.sharePercent !== undefined
+                    ? dict.summary.customShareTag(
+                        formatSharePct(item.sharePercent),
+                      )
+                    : dict.summary.sharedTag(item.sharedCount)
+                })`
               : "";
           lines.push(
             `    - ${item.itemName}${shareSuffix}: ${formatRupiah(item.shareAmount)}`,
           );
+          if (item.subItems && item.subItems.length > 0) {
+            for (const sub of item.subItems) {
+              const subPriceText =
+                sub.price > 0 ? ` (${formatRupiah(sub.price)})` : "";
+              lines.push(`      + ${sub.name}${subPriceText}`);
+            }
+          }
         }
         if (b.globalDiscountShare > 0) {
           lines.push(

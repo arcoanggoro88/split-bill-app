@@ -14,6 +14,7 @@ import {
   calculateMultiBillSplit,
   calculateSplit,
   createEmptyItem,
+  removeMemberFromItemShares,
 } from "../../features/split-calculator";
 import {
   BILL_STORAGE_KEY,
@@ -37,7 +38,9 @@ import {
   createEmptyBillEntry,
   createInitialSessionState,
   EMPTY_DRAFT_FALLBACK,
+  hasBillDraftContent,
   isValidSessionShape,
+  stripSessionReceiptImages,
 } from "../utils/sessionFactories";
 import { useLocalStorageTTL } from "./useLocalStorageTTL";
 
@@ -57,6 +60,7 @@ export function useSplitSession(
     BILL_STORAGE_KEY,
     createInitialSessionState,
     TWENTY_FOUR_HOURS_MS,
+    stripSessionReceiptImages,
   );
 
   const session = useMemo<SplitSessionState>(
@@ -152,19 +156,35 @@ export function useSplitSession(
 
   const handleHeaderStepSelect = useCallback(
     (step: WizardStep) => {
+      const preserveDraft = hasBillDraftContent(session.activeDraft);
+      const shouldClearDraft =
+        !preserveDraft && session.screen !== "scan-receipt";
+      const clearPatch = shouldClearDraft
+        ? { activeDraft: null, editingBillId: null }
+        : undefined;
+
       if (step === 1) {
-        navigateTo("members");
+        if (shouldClearDraft) setScannedReceiptImage(null);
+        navigateTo("members", clearPatch);
       } else if (step === 2 && session.members.length >= MIN_MEMBERS) {
-        navigateTo("bills");
+        if (shouldClearDraft) setScannedReceiptImage(null);
+        navigateTo("bills", clearPatch);
       } else if (
         step === 3 &&
         session.members.length >= MIN_MEMBERS &&
         session.bills.length >= MIN_BILLS_COUNT
       ) {
-        navigateTo("payment");
+        if (shouldClearDraft) setScannedReceiptImage(null);
+        navigateTo("payment", clearPatch);
       }
     },
-    [navigateTo, session.members.length, session.bills.length],
+    [
+      navigateTo,
+      session.activeDraft,
+      session.screen,
+      session.members.length,
+      session.bills.length,
+    ],
   );
 
   // Member actions
@@ -217,12 +237,17 @@ export function useSplitSession(
             assignedMemberIds: bill.assignedMemberIds?.filter(
               (mid) => mid !== id,
             ),
-            items: bill.items.map((item) => ({
-              ...item,
-              assignedMemberIds: item.assignedMemberIds.filter(
-                (mid) => mid !== id,
+            items: bill.items.map((item) =>
+              removeMemberFromItemShares(
+                {
+                  ...item,
+                  assignedMemberIds: item.assignedMemberIds.filter(
+                    (mid) => mid !== id,
+                  ),
+                },
+                id,
               ),
-            })),
+            ),
           })),
           activeDraft: base.activeDraft
             ? {
@@ -230,12 +255,17 @@ export function useSplitSession(
                 assignedMemberIds: base.activeDraft.assignedMemberIds?.filter(
                   (mid) => mid !== id,
                 ),
-                items: base.activeDraft.items.map((item) => ({
-                  ...item,
-                  assignedMemberIds: item.assignedMemberIds.filter(
-                    (mid) => mid !== id,
+                items: base.activeDraft.items.map((item) =>
+                  removeMemberFromItemShares(
+                    {
+                      ...item,
+                      assignedMemberIds: item.assignedMemberIds.filter(
+                        (mid) => mid !== id,
+                      ),
+                    },
+                    id,
                   ),
-                })),
+                ),
               }
             : null,
         };
@@ -294,6 +324,7 @@ export function useSplitSession(
         const populatedDraft = buildDraftFromExtractedReceipt(
           result.data,
           session.members.map((m) => m.id),
+          imageDataUrl,
         );
 
         navigateTo("bill-editor", {
@@ -328,19 +359,27 @@ export function useSplitSession(
 
   const handleEditBill = useCallback(
     (billId: string) => {
+      if (session.editingBillId === billId && session.activeDraft) {
+        setScannedReceiptImage(session.activeDraft.receiptImage ?? null);
+        navigateTo("bill-editor");
+        return;
+      }
       const found = session.bills.find((b) => b.id === billId);
       if (!found) return;
-      setScannedReceiptImage(null);
+      setScannedReceiptImage(found.receiptImage ?? null);
       navigateTo("bill-editor", {
         activeDraft: cloneBillEntry(found),
         editingBillId: found.id,
       });
     },
-    [navigateTo, session.bills],
+    [navigateTo, session.activeDraft, session.bills, session.editingBillId],
   );
 
   const handleDeleteBill = useCallback(
     (billId: string) => {
+      if (session.editingBillId === billId) {
+        setScannedReceiptImage(null);
+      }
       setSession((prev) => {
         const base = isValidSessionShape(prev)
           ? prev
@@ -350,15 +389,24 @@ export function useSplitSession(
           base.paymentMethods,
           billId,
         );
+        const deletingActiveEdit = base.editingBillId === billId;
         return {
           ...base,
           bills: updated.bills,
           paymentMethods: updated.paymentMethods,
+          ...(deletingActiveEdit
+            ? { activeDraft: null, editingBillId: null }
+            : {}),
         };
       });
       showToast(t.billsList.billDeletedToast);
     },
-    [setSession, showToast, t.billsList.billDeletedToast],
+    [
+      session.editingBillId,
+      setSession,
+      showToast,
+      t.billsList.billDeletedToast,
+    ],
   );
 
   const updateActiveDraft = useCallback(
@@ -389,10 +437,6 @@ export function useSplitSession(
       updateActiveDraft((draft) => ({
         ...draft,
         splitMode: mode,
-        items:
-          mode === "itemized" && draft.items.length === 0
-            ? [createEmptyItem([])]
-            : draft.items,
       }));
     },
     [updateActiveDraft],
@@ -441,14 +485,24 @@ export function useSplitSession(
     const draft = session.activeDraft;
     if (!draft) return;
 
+    const confirmedDraft: BillEntry = {
+      ...draft,
+      receiptImage: draft.receiptImage ?? scannedReceiptImage ?? null,
+    };
+
     const isEditingExisting = Boolean(session.editingBillId);
     const nextBills = isEditingExisting
-      ? session.bills.map((b) => (b.id === session.editingBillId ? draft : b))
-      : [...session.bills, draft];
+      ? session.bills.map((b) =>
+          b.id === session.editingBillId ? confirmedDraft : b,
+        )
+      : [...session.bills, confirmedDraft];
 
     const alertText = isEditingExisting
-      ? t.billsList.billUpdatedAlert(draft.billName.trim())
-      : t.billsList.billCreatedAlert(nextBills.length, draft.billName.trim());
+      ? t.billsList.billUpdatedAlert(confirmedDraft.billName.trim())
+      : t.billsList.billCreatedAlert(
+          nextBills.length,
+          confirmedDraft.billName.trim(),
+        );
 
     setNavDirection(-1);
     setScannedReceiptImage(null);
@@ -466,6 +520,7 @@ export function useSplitSession(
     });
     setBillAlert(alertText);
   }, [
+    scannedReceiptImage,
     session.activeDraft,
     session.editingBillId,
     session.bills,
@@ -474,9 +529,33 @@ export function useSplitSession(
   ]);
 
   const handleLeaveBillEditor = useCallback(() => {
+    if (hasBillDraftContent(session.activeDraft)) {
+      navigateTo("bills");
+      return;
+    }
     setScannedReceiptImage(null);
     navigateTo("bills", { activeDraft: null, editingBillId: null });
-  }, [navigateTo]);
+  }, [navigateTo, session.activeDraft]);
+
+  const handleResumeDraftBill = useCallback(() => {
+    if (!session.activeDraft) return;
+    setScannedReceiptImage(session.activeDraft.receiptImage ?? null);
+    navigateTo("bill-editor");
+  }, [navigateTo, session.activeDraft]);
+
+  const handleDiscardDraftBill = useCallback(() => {
+    setScannedReceiptImage(null);
+    setSession((prev) => {
+      const base = isValidSessionShape(prev)
+        ? prev
+        : createInitialSessionState();
+      return {
+        ...base,
+        activeDraft: null,
+        editingBillId: null,
+      };
+    });
+  }, [setSession]);
 
   const handleUpdatePaymentMethods = useCallback(
     (paymentMethods: PaymentDestination[]) => {
@@ -506,6 +585,12 @@ export function useSplitSession(
 
   const handleResumeSession = useCallback(() => {
     if (
+      hasBillDraftContent(session.activeDraft) &&
+      session.members.length >= MIN_MEMBERS
+    ) {
+      setScannedReceiptImage(session.activeDraft?.receiptImage ?? null);
+      navigateTo("bill-editor");
+    } else if (
       session.confirmedAt &&
       session.bills.length > 0 &&
       isPaymentDestinationValid(session.paymentMethods)
@@ -517,6 +602,7 @@ export function useSplitSession(
       navigateTo("members");
     }
   }, [
+    session.activeDraft,
     session.confirmedAt,
     session.bills.length,
     session.paymentMethods,
@@ -524,15 +610,26 @@ export function useSplitSession(
     navigateTo,
   ]);
 
-  const goToHome = useCallback(() => navigateTo("home"), [navigateTo]);
+  const goToHome = useCallback(() => {
+    const preserveDraft = hasBillDraftContent(session.activeDraft);
+    const shouldClearDraft =
+      !preserveDraft && session.screen !== "scan-receipt";
+    if (shouldClearDraft) {
+      setScannedReceiptImage(null);
+      navigateTo("home", { activeDraft: null, editingBillId: null });
+      return;
+    }
+    navigateTo("home");
+  }, [navigateTo, session.activeDraft, session.screen]);
   const goToMembers = useCallback(() => navigateTo("members"), [navigateTo]);
   const goToBills = useCallback(() => navigateTo("bills"), [navigateTo]);
   const goToPayment = useCallback(() => navigateTo("payment"), [navigateTo]);
   const dismissBillAlert = useCallback(() => setBillAlert(null), []);
   const dismissScanError = useCallback(() => setScanError(null), []);
 
+  const hasPendingDraft = hasBillDraftContent(session.activeDraft);
   const hasSavedSessionData =
-    session.members.length > 0 || session.bills.length > 0;
+    session.members.length > 0 || session.bills.length > 0 || hasPendingDraft;
 
   return {
     session,
@@ -541,6 +638,7 @@ export function useSplitSession(
     draftCalculation,
     navDirection,
     maxReachableStep,
+    hasPendingDraft,
     hasSavedSessionData,
     billAlert,
     scannedReceiptImage,
@@ -564,6 +662,8 @@ export function useSplitSession(
     handleDraftUpdateComponents,
     handleConfirmDraftBill,
     handleLeaveBillEditor,
+    handleResumeDraftBill,
+    handleDiscardDraftBill,
     handleUpdatePaymentMethods,
     handleConfirmPaymentAndSummary,
     handleResetAll,

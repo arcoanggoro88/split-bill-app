@@ -163,7 +163,7 @@ describe("ScanReceiptStep", () => {
     ).toBeDisabled();
     expect(screen.getByRole("button", { name: /Ganti Foto/i })).toBeDisabled();
     expect(
-      screen.getByRole("button", { name: /Menganalisa struk.../i }),
+      screen.getByRole("button", { name: /Membaca struk.../i }),
     ).toBeDisabled();
   });
 

@@ -84,8 +84,8 @@ describe("receiptMapper", () => {
       billName: "Ramen Night",
       referenceTotal: 155400,
       items: [
-        { name: "Karaage Ramen", price: 65000, discount: 0 },
-        { name: "Matcha", price: 0, discount: 0 },
+        { name: "Karaage Ramen", price: 65000, discount: 0, subItems: [] },
+        { name: "Matcha", price: 0, discount: 0, subItems: [] },
       ],
       tax: 15000,
       serviceFee: 0,
@@ -122,6 +122,48 @@ describe("receiptMapper", () => {
     const draft = buildDraftFromExtractedReceipt(emptyItems, ["m1", "m2"]);
     expect(draft.splitMode).toBe("equal");
     expect(draft.components.extraComponentsEnabled).toBe(false);
+    expect(draft.receiptImage).toBeNull();
+  });
+
+  it("normalizes priced and Rp 0 sub-items, filters empty sub-items, and preserves receiptImage on draft", () => {
+    const normalized = normalizeExtractedReceipt({
+      billName: "Warung Nasgor",
+      referenceTotal: 30000,
+      items: [
+        {
+          name: "Nasi Goreng",
+          price: 25000,
+          discount: 0,
+          subItems: [
+            { name: "  Telur  ", price: 5000 },
+            { name: "  Kerupuk  ", price: 0 },
+            { name: "   ", price: 0 },
+          ],
+        },
+      ],
+    });
+
+    expect(normalized.items[0].subItems).toEqual([
+      { name: "Telur", price: 5000 },
+      { name: "Kerupuk", price: 0 },
+    ]);
+
+    const receiptDataUrl = "data:image/jpeg;base64,RECEIPT_DATA";
+    const draft = buildDraftFromExtractedReceipt(
+      normalized,
+      ["m1", "m2"],
+      receiptDataUrl,
+    );
+    expect(draft.receiptImage).toBe(receiptDataUrl);
+    expect(draft.items[0].subItems).toHaveLength(2);
+    expect(draft.items[0].subItems?.[0]).toMatchObject({
+      name: "Telur",
+      price: 5000,
+    });
+    expect(draft.items[0].subItems?.[1]).toMatchObject({
+      name: "Kerupuk",
+      price: 0,
+    });
   });
 });
 
