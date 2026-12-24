@@ -27,3 +27,4 @@ PRD.md
 *.njsproj
 *.sln
 *.sw?
+.agents

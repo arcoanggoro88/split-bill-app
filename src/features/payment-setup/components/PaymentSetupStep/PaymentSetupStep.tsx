@@ -3,7 +3,11 @@
 import React, { useCallback, useMemo, useState } from "react";
 import { AlertCircle, ArrowRight } from "lucide-react";
 import { useLanguage } from "@/app/providers/LanguageProvider";
-import { DashedAddButton, FloatingActionDock } from "@/shared/components";
+import {
+  DashedAddButton,
+  FloatingActionDock,
+  InlineBackButton,
+} from "@/shared/components";
 import {
   BillEntry,
   createEmptyPaymentDestination,
@@ -179,7 +183,9 @@ export const PaymentSetupStep: React.FC<PaymentSetupStepProps> = React.memo(
 
     return (
       <div className="flex-1 flex flex-col">
-        <main className="flex-1 px-4 pt-3.5 pb-24 space-y-3">
+        <main className="flex-1 px-4 pt-2 pb-32 space-y-3">
+          <InlineBackButton label={t.billsList.title} onClick={onBack} />
+
           {displayedDestinations.map((dest, index) => (
             <PaymentDestinationCard
               key={dest.id}

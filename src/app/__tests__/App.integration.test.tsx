@@ -68,13 +68,45 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
     fireEvent.click(screen.getByRole("button", { name: /Manual Entry/i }));
 
     // Step 2B: Create Bill 1 (Equal Split TC-01: Toll & Fuel Split, Rp 100.000)
-    expect(screen.getByText("Fill Bill 1")).toBeInTheDocument();
+    expect(screen.getByText("Bill 1")).toBeInTheDocument();
     fireEvent.change(await screen.findByLabelText("Bill Name"), {
       target: { value: "Toll & Fuel Split" },
     });
     fireEvent.change(screen.getByLabelText("Reference Total Amount"), {
       target: { value: "100000" },
     });
+    expect(screen.getByText("Order List")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("tab", { name: "Quick Split" }),
+    ).not.toBeInTheDocument();
+
+    // Advance from Stage 1 (Details & Order List) -> Stage 2 (Split Method)
+    const nextSplitBtn = screen.getByRole("button", {
+      name: /Choose Split Method/i,
+    });
+    expect(nextSplitBtn).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: /Add Ordered Item/i }));
+    fireEvent.change(screen.getByLabelText("Dish or item name"), {
+      target: { value: "Toll & Fuel" },
+    });
+    expect(nextSplitBtn).toBeDisabled();
+
+    // Price exceeding receipt total shows inline alert and disables Next button
+    fireEvent.change(screen.getByLabelText("Item Price"), {
+      target: { value: "150000" },
+    });
+    expect(nextSplitBtn).toBeDisabled();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Order total Rp 150.000 exceeds the receipt total Rp 100.000",
+    );
+
+    fireEvent.change(screen.getByLabelText("Item Price"), {
+      target: { value: "100000" },
+    });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(nextSplitBtn).toBeEnabled();
+    fireEvent.click(nextSplitBtn);
 
     // Quick Split allows deselecting a member (2 of 3 = Rp 50.000) then re-selecting all (3 of 3 = Rp 33.333,33)
     const citraChip = screen.getByRole("button", { name: /Citra$/i });
@@ -115,7 +147,7 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
     );
 
     // Step 2B: Create Bill 2 (Custom Split TC-02: Friday Pizza Night, Rp 198.000)
-    expect(screen.getByText("Fill Bill 2")).toBeInTheDocument();
+    expect(screen.getByText("Bill 2")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Bill Name"), {
       target: { value: "Friday Pizza Night" },
     });
@@ -123,17 +155,14 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
       target: { value: "198000" },
     });
 
-    fireEvent.click(screen.getByRole("tab", { name: "Custom Split" }));
-    expect(screen.getByText("Item 1")).toBeInTheDocument();
-
-    // Slide 1: Ordered Items
+    // Stage 1: Enter first 2 items inline inside Order List before choosing split method
+    fireEvent.click(screen.getByRole("button", { name: /Add Ordered Item/i }));
     fireEvent.change(screen.getAllByLabelText("Dish or item name")[0], {
       target: { value: "Meat Lovers Pizza" },
     });
     fireEvent.change(screen.getAllByLabelText("Item Price")[0], {
       target: { value: "120000" },
     });
-    fireEvent.click(screen.getAllByRole("button", { name: "All" })[0]);
 
     fireEvent.click(screen.getByRole("button", { name: /Add Ordered Item/i }));
     fireEvent.change(screen.getAllByLabelText("Dish or item name")[1], {
@@ -145,20 +174,104 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
     fireEvent.change(screen.getAllByLabelText("Item Discount")[1], {
       target: { value: "5000" },
     });
-    fireEvent.click(screen.getAllByRole("button", { name: /Andi/i })[1]);
 
-    fireEvent.click(screen.getByRole("button", { name: /Add Ordered Item/i }));
-    fireEvent.change(screen.getAllByLabelText("Dish or item name")[2], {
-      target: { value: "Matcha Latte" },
+    // Advance Stage 1 (Details & Order List) -> Stage 2 (Split Method)
+    fireEvent.click(
+      screen.getByRole("button", { name: /Choose Split Method/i }),
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Custom Split" }));
+    expect(
+      screen.getByRole("region", { name: "Assign Menu by Person" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("navigation", { name: "Custom split steps" }),
+    ).not.toBeInTheDocument();
+
+    // Open floating Order List dialog to add the 3rd item
+    const floatingMenuBtn = screen.getByRole("button", {
+      name: "Open order list (2 items)",
     });
-    fireEvent.change(screen.getAllByLabelText("Item Price")[2], {
+    fireEvent.click(floatingMenuBtn);
+    const menuDialog = screen.getByRole("dialog", { name: "Order List" });
+    expect(within(menuDialog).getByText("Item 1")).toBeInTheDocument();
+
+    fireEvent.click(
+      within(menuDialog).getByRole("button", { name: /Add Ordered Item/i }),
+    );
+    fireEvent.change(
+      within(menuDialog).getAllByLabelText("Dish or item name")[2],
+      { target: { value: "Matcha Latte" } },
+    );
+    fireEvent.change(within(menuDialog).getAllByLabelText("Item Price")[2], {
       target: { value: "30000" },
     });
-    fireEvent.click(screen.getAllByRole("button", { name: /Budi/i })[2]);
 
-    // Advance from Slide 1 -> Slide 2 (Additional Components & Live Preview)
+    fireEvent.click(within(menuDialog).getByRole("button", { name: "Done" }));
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("dialog", { name: "Order List" }),
+      ).not.toBeInTheDocument();
+    });
+    expect(
+      screen.getByRole("button", { name: "Open order list (3 items)" }),
+    ).toBeInTheDocument();
+
+    // Andi is expanded by default; pick Pizza, search "Iced", pick Iced Latte, clear search
+    const andiHeader = screen.getByRole("button", { name: /Andi/i });
+    expect(andiHeader).toHaveAttribute("aria-expanded", "true");
+    const andiPanel = document.getElementById(
+      andiHeader.getAttribute("aria-controls") ?? "",
+    ) as HTMLElement;
+
     fireEvent.click(
-      screen.getByRole("button", { name: /Next: Extras & Preview/i }),
+      within(andiPanel).getByRole("checkbox", { name: /Meat Lovers Pizza/i }),
+    );
+    const andiSearch = within(andiPanel).getByLabelText("Search menu for Andi");
+    fireEvent.change(andiSearch, { target: { value: "Iced" } });
+    expect(
+      within(andiPanel).queryByRole("checkbox", { name: /Matcha Latte/i }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(
+      within(andiPanel).getByRole("checkbox", { name: /Iced Latte/i }),
+    );
+    fireEvent.click(
+      within(andiPanel).getByRole("button", {
+        name: "Clear menu search for Andi",
+      }),
+    );
+    expect(
+      within(andiPanel).getByRole("checkbox", { name: /Matcha Latte/i }),
+    ).toBeInTheDocument();
+
+    // Expand Budi and select Pizza + Matcha Latte
+    const budiHeader = screen.getByRole("button", { name: /Budi/i });
+    fireEvent.click(budiHeader);
+    expect(budiHeader).toHaveAttribute("aria-expanded", "true");
+    const budiPanel = document.getElementById(
+      budiHeader.getAttribute("aria-controls") ?? "",
+    ) as HTMLElement;
+    fireEvent.click(
+      within(budiPanel).getByRole("checkbox", { name: /Meat Lovers Pizza/i }),
+    );
+    fireEvent.click(
+      within(budiPanel).getByRole("checkbox", { name: /Matcha Latte/i }),
+    );
+
+    // Expand Citra and select Pizza
+    const citraHeader = screen.getByRole("button", { name: /Citra/i });
+    fireEvent.click(citraHeader);
+    expect(citraHeader).toHaveAttribute("aria-expanded", "true");
+    const citraPanel = document.getElementById(
+      citraHeader.getAttribute("aria-controls") ?? "",
+    ) as HTMLElement;
+    fireEvent.click(
+      within(citraPanel).getByRole("checkbox", { name: /Meat Lovers Pizza/i }),
+    );
+
+    // Advance from Slide 1 (Assign) -> Slide 2 (Additional Components & Live Preview)
+    fireEvent.click(
+      screen.getByRole("button", { name: /Extras & Preview/i }),
     );
 
     fireEvent.click(
@@ -362,6 +475,16 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
     fireEvent.change(screen.getByLabelText("Reference Total Amount"), {
       target: { value: "50000" },
     });
+    fireEvent.click(screen.getByRole("button", { name: /Add Ordered Item/i }));
+    fireEvent.change(screen.getByLabelText("Dish or item name"), {
+      target: { value: "Ramen" },
+    });
+    fireEvent.change(screen.getByLabelText("Item Price"), {
+      target: { value: "50000" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: /Choose Split Method/i }),
+    );
     fireEvent.click(screen.getByRole("button", { name: /Confirm Bill/i }));
 
     // Add Bill 2 with the exact same name ("Ramen SSB")
@@ -377,6 +500,16 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
     fireEvent.change(screen.getByLabelText("Reference Total Amount"), {
       target: { value: "75000" },
     });
+    fireEvent.click(screen.getByRole("button", { name: /Add Ordered Item/i }));
+    fireEvent.change(screen.getByLabelText("Dish or item name"), {
+      target: { value: "Ramen" },
+    });
+    fireEvent.change(screen.getByLabelText("Item Price"), {
+      target: { value: "75000" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: /Choose Split Method/i }),
+    );
     fireEvent.click(screen.getByRole("button", { name: /Confirm Bill/i }));
 
     // With 2 members, Add Payment Destination allows up to 2 destinations (hides after 2/2)
@@ -496,7 +629,7 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
     await screen.findByAltText("Receipt Photo Preview");
 
     fireEvent.click(
-      screen.getByRole("button", { name: /Use Photo & Fill Bill/i }),
+      screen.getByRole("button", { name: /Use Photo & Fill the Bill/i }),
     );
 
     // Redirects back to Bills List with Scan Receipt disabled + fallback description
@@ -517,6 +650,257 @@ describe("Splitz Multi-Bill Full Flow, Multi-Payment & Persistence", () => {
     const manualBtn = screen.getByRole("button", { name: /^Manual Entry\b/i });
     expect(manualBtn).toBeEnabled();
     fireEvent.click(manualBtn);
-    expect(screen.getByText("Fill Bill 1")).toBeInTheDocument();
+    expect(screen.getByText("Bill 1")).toBeInTheDocument();
+  });
+
+  it("supports inline Back navigation across wizard and summary screens and uses Custom label in Indonesian mode", async () => {
+    render(<App initialLanguage="id" />);
+
+    // Home -> Members -> inline Back to Home
+    fireEvent.click(screen.getByRole("button", { name: /Buat Tagihan/i }));
+    expect(
+      await screen.findByRole("heading", { name: "Pilih Anggota" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Beranda$/i }));
+    expect(
+      screen.getByRole("button", { name: /Buat Tagihan/i }),
+    ).toBeInTheDocument();
+
+    // Home -> Members -> Bills -> inline Back to Members
+    fireEvent.click(screen.getByRole("button", { name: /Buat Tagihan/i }));
+    const memberInput = await screen.findByLabelText("Tambah Anggota");
+    const addBtn = screen.getByRole("button", { name: /^Tambah$/i });
+    for (const name of ["Andi", "Budi"]) {
+      fireEvent.change(memberInput, { target: { value: name } });
+      fireEvent.click(addBtn);
+    }
+    fireEvent.click(
+      screen.getByRole("button", { name: /Lanjut ke Daftar Tagihan/i }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Daftar Tagihan" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Anggota$/i }));
+    expect(
+      screen.getByRole("heading", { name: "Pilih Anggota" }),
+    ).toBeInTheDocument();
+
+    // Members -> Bills -> Bill Editor Stage 1 -> inline Back to Bills
+    fireEvent.click(
+      screen.getByRole("button", { name: /Lanjut ke Daftar Tagihan/i }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /Isi Manual/i }));
+    expect(
+      await screen.findByRole("heading", { name: "Tagihan 1" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Daftar Tagihan$/i }));
+    expect(
+      screen.getByRole("heading", { name: "Daftar Tagihan" }),
+    ).toBeInTheDocument();
+
+    // Create a bill and verify Indonesian "Custom" tab label (no "Khusus")
+    fireEvent.click(screen.getByRole("button", { name: /Isi Manual/i }));
+    fireEvent.change(await screen.findByLabelText("Nama Tagihan"), {
+      target: { value: "Kopi Pagi" },
+    });
+    fireEvent.change(screen.getByLabelText("Total Struk"), {
+      target: { value: "50000" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: /Tambah Item Pesanan/i }),
+    );
+    fireEvent.change(screen.getByLabelText("Nama menu / pesanan"), {
+      target: { value: "Kopi Susu" },
+    });
+    fireEvent.change(screen.getByLabelText("Harga Item"), {
+      target: { value: "50000" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: /Pilih Metode Bagi/i }),
+    );
+
+    expect(screen.getByRole("tab", { name: "Custom" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("tab", { name: "Khusus" }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Konfirmasi Tagihan/i }),
+    );
+
+    // Bills -> Payment -> inline Back to Bills
+    fireEvent.click(
+      screen.getByRole("button", { name: /Lanjut ke Pembayaran/i }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Informasi Pembayaran" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Daftar Tagihan$/i }));
+    expect(
+      screen.getByRole("heading", { name: "Daftar Tagihan" }),
+    ).toBeInTheDocument();
+
+    // Bills -> Payment -> Summary -> inline Back to Payment
+    fireEvent.click(
+      screen.getByRole("button", { name: /Lanjut ke Pembayaran/i }),
+    );
+    const dest1 = await screen.findByRole("region", { name: "Tujuan 1" });
+    fireEvent.click(within(dest1).getByRole("button", { name: "BCA" }));
+    fireEvent.change(within(dest1).getByLabelText("No. Rekening"), {
+      target: { value: "1234567890" },
+    });
+    fireEvent.change(within(dest1).getByLabelText("Atas Nama (a.n.)"), {
+      target: { value: "Andi" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: /Konfirmasi & Lihat Ringkasan/i }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Rincian Per Anggota" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Pembayaran$/i }));
+    expect(
+      screen.getByRole("heading", { name: "Informasi Pembayaran" }),
+    ).toBeInTheDocument();
+  });
+
+  it("preserves scanned receipt photo, sub-items, and member assignments when navigating away and resuming, and persists receipt after confirming", async () => {
+    vi.spyOn(extractReceiptModule, "extractReceiptData").mockResolvedValueOnce({
+      ok: true,
+      data: {
+        billName: "Warung Nasgor",
+        referenceTotal: 30000,
+        items: [
+          {
+            name: "Nasi Goreng",
+            price: 25000,
+            discount: 0,
+            subItems: [{ name: "Telur", price: 5000 }],
+          },
+        ],
+        tax: 0,
+        serviceFee: 0,
+        globalDiscount: 0,
+        deliveryFee: 0,
+        customComponents: [],
+      },
+    });
+
+    render(<App initialLanguage="id" />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Buat Tagihan/i }));
+    const memberInput = await screen.findByLabelText("Tambah Anggota");
+    const addBtn = screen.getByRole("button", { name: /^Tambah$/i });
+    for (const name of ["Andi", "Budi"]) {
+      fireEvent.change(memberInput, { target: { value: name } });
+      fireEvent.click(addBtn);
+    }
+    fireEvent.click(
+      screen.getByRole("button", { name: /Lanjut ke Daftar Tagihan/i }),
+    );
+
+    // Scan receipt -> lands on bill-editor with receipt reference + Nasi Goreng + sub-item Telur
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Scan Struk/i }),
+    );
+    const fileInput = (await screen.findByTestId(
+      "receipt-file-input",
+    )) as HTMLInputElement;
+    fireEvent.change(fileInput, {
+      target: {
+        files: [new File(["receipt-bytes"], "nasgor.png", { type: "image/png" })],
+      },
+    });
+    await screen.findByAltText("Pratinjau Foto Struk");
+    fireEvent.click(
+      screen.getByRole("button", { name: /Gunakan Foto & Isi Tagihan/i }),
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Tagihan 1" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Foto Struk Referensi")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Telur")).toBeInTheDocument();
+
+    // Advance to Stage 2, search by sub-item "Telur", pick Nasi Goreng for Andi
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: /Pilih Metode Bagi/i,
+      }),
+    );
+    const andiHeader = screen.getByRole("button", { name: /Andi/i });
+    const andiPanel = document.getElementById(
+      andiHeader.getAttribute("aria-controls") ?? "",
+    ) as HTMLElement;
+    const andiSearch = within(andiPanel).getByLabelText("Cari menu untuk Andi");
+    fireEvent.change(andiSearch, { target: { value: "Telur" } });
+    fireEvent.click(
+      within(andiPanel).getByRole("checkbox", { name: /Nasi Goreng/i }),
+    );
+
+    // Navigate away via floating nav menu -> Anggota -> Daftar Tagihan
+    fireEvent.click(
+      screen.getByRole("button", { name: "Menu navigasi utama" }),
+    );
+    fireEvent.click(screen.getByRole("menuitem", { name: "Anggota" }));
+    expect(
+      await screen.findByRole("heading", { name: "Pilih Anggota" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Lanjut ke Daftar Tagihan/i }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Daftar Tagihan" }),
+    ).toBeInTheDocument();
+
+    // Pending draft recovery card is visible with receipt tag; creation options are hidden
+    const draftCard = screen.getByRole("region", {
+      name: "Draft Belum Disimpan",
+    });
+    expect(draftCard).toHaveTextContent("Warung Nasgor");
+    expect(draftCard).toHaveTextContent("Ada foto struk");
+    expect(screen.queryByText("Belum ada tagihan")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Isi Manual/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Scan Struk/i }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(within(draftCard).getByRole("button", { name: /Lanjutkan/i }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Tagihan 1" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Foto Struk Referensi")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Telur")).toBeInTheDocument();
+
+    // Confirm bill -> edit saved bill -> receipt photo is still attached
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: /Pilih Metode Bagi/i,
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: /Komponen & Pratinjau/i }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: /Konfirmasi Tagihan/i }),
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Daftar Tagihan" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /^Buat Tagihan$/i }),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: /Ubah tagihan Warung Nasgor/i }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Ubah Tagihan" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Foto Struk Referensi")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Telur")).toBeInTheDocument();
   });
 });

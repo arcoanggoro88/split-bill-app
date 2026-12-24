@@ -116,17 +116,18 @@ export const PaymentDestinationCard: React.FC<PaymentDestinationCardProps> =
                   <span className="text-sm font-bold text-zinc-900">
                     {t.paymentSetup.destinationBadge(index + 1)}
                   </span>
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide ${
-                      isPrimary
-                        ? "bg-orange-50 text-orange-700"
-                        : "bg-zinc-100 text-zinc-600"
-                    }`}
-                  >
-                    {isPrimary
-                      ? t.paymentSetup.requiredBadge
-                      : t.paymentSetup.optionalBadge}
-                  </span>
+                  {isPrimary ? (
+                    <span
+                      aria-hidden="true"
+                      className="text-red-600 font-bold text-sm leading-none"
+                    >
+                      *
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-zinc-100 text-zinc-600">
+                      {t.paymentSetup.optionalBadge}
+                    </span>
+                  )}
                 </div>
                 <p className="text-xs text-zinc-500 truncate mt-0.5">{title}</p>
               </div>

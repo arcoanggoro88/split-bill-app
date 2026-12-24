@@ -17,11 +17,11 @@ export const ITEM_NUMBER_CHIP_SX = {
 } as const;
 
 export const DELETE_ITEM_ICON_SX = {
-  width: 40,
-  height: 40,
+  width: 44,
+  height: 44,
   borderRadius: "12px",
-  color: "#A1A1AA",
-  "&:hover": { color: "#DC2626", backgroundColor: "#FEF2F2" },
+  color: "#71717A",
+  "&:hover": { color: "#B91C1C", backgroundColor: "#FEF2F2" },
 } as const;
 
 export const DELETE_CUSTOM_ICON_SX = {

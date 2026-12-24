@@ -46,8 +46,26 @@ export const MemberBreakdownRows: React.FC<MemberBreakdownRowsProps> =
                   </span>
                   {item.sharedCount > 1 && (
                     <span className="ml-1.5 px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-500 text-[10px] font-semibold">
-                      {t.summary.sharedTag(item.sharedCount)}
+                      {item.shareMode &&
+                      item.shareMode !== "equal" &&
+                      item.sharePercent !== undefined
+                        ? t.summary.customShareTag(
+                            String(
+                              Math.round(item.sharePercent * 10) / 10,
+                            ).replace(".", ","),
+                          )
+                        : t.summary.sharedTag(item.sharedCount)}
                     </span>
+                  )}
+                  {item.subItems && item.subItems.length > 0 && (
+                    <ul className="mt-0.5 pl-2.5 space-y-0.5 text-[11px] text-zinc-600">
+                      {item.subItems.map((sub) => (
+                        <li key={sub.id} className="tabular-nums">
+                          + {sub.name}
+                          {sub.price > 0 ? ` (${formatRupiah(sub.price)})` : ""}
+                        </li>
+                      ))}
+                    </ul>
                   )}
                   {item.itemDiscount > 0 && (
                     <span className="block text-[11px] text-green-600 tabular-nums">

@@ -35,7 +35,14 @@ export const RECEIPT_EXTRACTION_PROMPT = [
   "   - Extract each purchased food, beverage, or product line.",
   "   - Quantity handling: Since there is no quantity field, when qty > 1 (e.g., '2x Iced Latte @30.000 = 60.000' or '2 Nasi Goreng 50.000'), prepend quantity to name (e.g., '2x Iced Latte') and set price to the full pre-discount line total (60000), never the single-unit price unless qty is 1.",
   "   - Item-level discounts: Put discounts tied directly to a specific line item as a positive integer in that item's discount field while keeping price as the pre-discount line total. If only the post-discount net price is printed without a separate discount line, put the printed amount in price and 0 in discount.",
-  "   - Skip informational sub-lines (modifiers/notes like 'Less Ice', 'No Sugar') that have no separate price; if an add-on/topping has its own separate price line, include it as an item or merge into the parent item's price consistently so the sum matches.",
+  "   - subItems (Add-ons, toppings, modifiers, and nested components): STRICT CONSTRAINTS:",
+  "     * Identify sub-items printed directly beneath a parent menu item (typically indented, prefixed with '+', '-', '*', a bullet, or rendered in smaller/subdued text, e.g., parent 'Nasi Goreng' with sub-item 'Telur', or parent 'Iced Latte' with sub-item 'Oat Milk' / 'Extra Shot').",
+  "     * Attach those nested add-ons/toppings/components inside the parent item's subItems array instead of creating disconnected top-level items when they are visually grouped under a parent line. Always return subItems: [] when an item has no sub-items.",
+  "     * Sub-item quantity: When a sub-item has qty > 1 (e.g., '2x Telur @5.000 = 10.000'), prepend quantity to subItem.name (e.g., '2x Telur') and put the full line total (10000) in subItem.price.",
+  "     * CRITICAL NO-DOUBLE-COUNT RULE:",
+  "       - Separate priced add-on: Parent prints 'Nasi Goreng 25.000', sub-line prints '+ Telur 5.000', and receipt subtotal is 30.000 -> set item.price = 25000 and subItems = [{ name: 'Telur', price: 5000 }].",
+  "       - Bundled / inclusive parent price: Parent prints 'Nasi Goreng 30.000', sub-line prints 'Telur (+5.000)' or 'Telur 5.000', and receipt subtotal is ALREADY 30.000 (the parent line includes the add-on price) -> split them cleanly into item.price = 25000 and subItems = [{ name: 'Telur', price: 5000 }] when parentPrinted > sum(subPrices). If the sub-item has no separate printed price (e.g., 'Telur'), set item.price = 30000 and subItems = [{ name: 'Telur', price: 0 }]. NEVER put the bundled total in item.price AND ALSO add a positive subItem.price.",
+  "     * Real ingredient/topping/add-on sub-items (e.g., 'Telur', 'Keju', 'Sambal', 'Extra Shot', 'Oat Milk') MUST be captured in subItems even when their printed price is 0. Only skip pure preparation/service notes with price 0 (e.g., 'Less Ice', 'No Sugar', 'Tidak Pedas', 'Take Away', 'Hot').",
   "",
   "3. subtotal_vs_total_and_fees (CRITICAL):",
   "   - referenceTotal must be the final billed payable amount printed on the receipt ('Grand Total', 'Total Bayar', 'Total Tagihan', 'Amount Due'). NEVER use 'Cash/Tunai' tendered or 'Change/Kembali' as referenceTotal.",
@@ -50,8 +57,8 @@ export const RECEIPT_EXTRACTION_PROMPT = [
   "",
   "<reconciliation_check>",
   "Before finalizing the JSON, verify your math against the app's calculation formula:",
-  "sum(item.price - item.discount) + tax + serviceFee + deliveryFee + sum(customComponents.amount) - globalDiscount == referenceTotal",
-  "If there is a mismatch, double-check whether tax/PPN was already included in item prices, whether a qty > 1 line used unit price instead of line total, or whether a receipt discount or platform fee was missed.",
+  "sum(item.price + sum(subItem.price) - item.discount) + tax + serviceFee + deliveryFee + sum(customComponents.amount) - globalDiscount == referenceTotal",
+  "If there is a mismatch, double-check whether any sub-item price was double-counted inside its parent item.price, whether tax/PPN was already included in item prices, whether a qty > 1 line used unit price instead of line total, or whether a receipt discount or platform fee was missed.",
   "</reconciliation_check>",
   "</instructions>",
 ].join("\n");
@@ -91,22 +98,43 @@ export const RECEIPT_RESPONSE_SCHEMA: Schema = {
       description: "List of purchased line items on the receipt.",
       items: {
         type: Type.OBJECT,
-        required: ["name", "price", "discount"],
+        required: ["name", "price", "discount", "subItems"],
         properties: {
           name: {
             type: Type.STRING,
             description:
-              "Item name. Prefix with quantity when qty > 1 (e.g., '2x Iced Latte').",
+              "Parent item name. Prefix with quantity when qty > 1 (e.g., '2x Iced Latte').",
           },
           price: {
             type: Type.INTEGER,
             description:
-              "Total line-item price before item discount in IDR integer.",
+              "Total parent line-item price excluding subItems prices and before item discount in IDR integer.",
           },
           discount: {
             type: Type.INTEGER,
             description:
               "Positive integer discount specific to this line item (0 if none).",
+          },
+          subItems: {
+            type: Type.ARRAY,
+            description:
+              "Nested add-ons, toppings, or dish components printed under this parent item (e.g., 'Telur' under 'Nasi Goreng'). Empty array if none.",
+            items: {
+              type: Type.OBJECT,
+              required: ["name", "price"],
+              properties: {
+                name: {
+                  type: Type.STRING,
+                  description:
+                    "Sub-item name (e.g., 'Telur', 'Extra Shot'). Prefix with quantity when qty > 1.",
+                },
+                price: {
+                  type: Type.INTEGER,
+                  description:
+                    "Additional price for this sub-item in IDR integer (0 if included in parent price or free add-on).",
+                },
+              },
+            },
           },
         },
       },

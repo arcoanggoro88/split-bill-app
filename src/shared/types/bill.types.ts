@@ -37,11 +37,24 @@ export interface Member {
   name: string;
 }
 
+export interface BillSubItem {
+  id: string;
+  name: string;
+  price: number;
+}
+
+export type ItemShareMode = "equal" | "percent" | "amount";
+
 export interface BillItem {
   id: string;
   name: string;
   price: number;
   discount: number;
+  subItems?: BillSubItem[];
+  /** How the net price is split among assigned members (default: equal). */
+  shareMode?: ItemShareMode;
+  /** Per-member percent (0-100) or Rp amount, depending on `shareMode`. */
+  shares?: Record<string, number>;
   assignedMemberIds: string[];
 }
 
@@ -85,6 +98,9 @@ export interface MemberItemShare {
   originalPrice: number;
   itemDiscount: number;
   netPrice: number;
+  subItems?: BillSubItem[];
+  shareMode?: ItemShareMode;
+  sharePercent?: number;
   sharedCount: number;
   shareAmount: number;
 }
@@ -137,6 +153,7 @@ export interface BillEntry {
   assignedMemberIds?: string[];
   items: BillItem[];
   components: ReceiptComponents;
+  receiptImage?: string | null;
   createdAt: number;
 }
 

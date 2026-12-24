@@ -21,12 +21,13 @@ export const SplitModeSegmentedControl: React.FC<SplitModeSegmentedControlProps>
       <div
         role="tablist"
         aria-label={t.splitCalculator.title}
-        className="relative bg-zinc-200/70 p-1 rounded-2xl grid grid-cols-2 gap-1"
+        className="relative bg-zinc-200/65 p-[3px] rounded-full inline-grid grid-cols-2 shrink-0"
       >
         <span
           aria-hidden="true"
-          data-position={activeMode === "equal" ? "start" : "end"}
-          className="anim-segment-thumb"
+          className={`absolute inset-y-[3px] left-[3px] w-[calc(50%-3px)] rounded-full bg-white shadow-[0_1px_2px_rgba(24,24,27,0.08)] pointer-events-none transition-transform duration-200 ease-out ${
+            activeMode === "equal" ? "translate-x-0" : "translate-x-full"
+          }`}
         />
         {SPLIT_MODES.map((mode) => {
           const active = activeMode === mode;
@@ -41,7 +42,7 @@ export const SplitModeSegmentedControl: React.FC<SplitModeSegmentedControlProps>
               role="tab"
               aria-selected={active}
               onClick={() => onSelectMode(mode)}
-              className={`relative z-10 min-h-[40px] rounded-xl text-sm font-semibold transition-colors duration-150 cursor-pointer ${
+              className={`relative z-10 h-8 px-2.5 sm:px-3 rounded-full text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors duration-150 before:content-[''] before:absolute before:-inset-y-1.5 before:inset-x-0 ${
                 active ? "text-zinc-900" : "text-zinc-600 hover:text-zinc-900"
               }`}
             >
